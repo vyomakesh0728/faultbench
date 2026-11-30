@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "faultbench"
+version = "0.1.0"
+description = "FaultBench: AI infrastructure robotics repair benchmark built on Newton and OpenUSD"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dependencies = [
+    "newton[sim,importers]==1.8.0",
+    "gitpython>=3.1.58",
+    "numpy>=1.26.0",
+    "scipy>=1.11.0",
+    "shapely>=2.0.0",
+    "trimesh>=4.6.8",
+    "pycollada>=0.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+faultbench-list = "faultbench.cli:main_list"
+faultbench-build-assets = "faultbench.cli:main_build_assets"
+faultbench-replay = "faultbench.cli:main_replay"
+faultbench-validate = "faultbench.cli:main_validate"
+
+[tool.setuptools.package-dir]
+faultbench = "source/faultbench/faultbench"
+faultbench_assets = "source/faultbench_assets/faultbench_assets"
+faultbench_tasks = "source/faultbench_tasks/faultbench_tasks"
+
+[tool.setuptools.packages.find]
+where = [
+    "source/faultbench",
+    "source/faultbench_assets",
+    "source/faultbench_tasks",
+]
+
+[tool.setuptools.package-data]
+faultbench_assets = ["usd/**/*.usda", "usd/**/*.usd"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"

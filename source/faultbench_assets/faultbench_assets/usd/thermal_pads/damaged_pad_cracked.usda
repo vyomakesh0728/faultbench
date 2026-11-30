@@ -1,0 +1,86 @@
+#usda 1.0
+(
+    defaultPrim = "DamagedThermalPad_cracked"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "DamagedThermalPad_cracked" (
+    prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+)
+{
+    point3f physics:centerOfMass = (0, 0, 0)
+    float3 physics:diagonalInertia = (0.0000015, 0.0000015, 0.000002)
+    float physics:mass = 0.008
+
+    def Scope "Looks"
+    {
+        def Material "Degraded_cracked"
+        {
+            token outputs:surface.connect = </DamagedThermalPad_cracked/Looks/Degraded_cracked/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.45, 0.42, 0.38)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.85
+                token outputs:surface
+            }
+        }
+    }
+
+    def Scope "PhysicsMaterials"
+    {
+        def Material "DegradedPhys_cracked" (
+            prepend apiSchemas = ["PhysicsMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 1.2
+            float physics:restitution = 0.02
+            float physics:staticFriction = 1.35
+        }
+    }
+
+    def Mesh "Mesh" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        float3[] extent = [(-0.015, -0.011, -0.0009), (0.015, 0.011, 0.0009)]
+        int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
+        int[] faceVertexIndices = [11, 6, 9, 5, 3, 0, 11, 9, 10, 5, 4, 3, 8, 9, 7, 2, 1, 3, 7, 9, 6, 1, 0, 3, 0, 1, 7, 0, 7, 6, 1, 2, 8, 1, 8, 7, 2, 3, 9, 2, 9, 8, 3, 4, 10, 3, 10, 9, 4, 5, 11, 4, 11, 10, 5, 0, 6, 5, 6, 11]
+        rel material:binding = </DamagedThermalPad_cracked/Looks/Degraded_cracked>
+        point3f[] points = [(-0.015, -0.011, -0.0009), (0.015, -0.011, -0.0009), (0.015, 0.0011, -0.0009), (0.00375, 0.0022, -0.0009), (0.0015, 0.011, -0.0009), (-0.015, 0.011, -0.0009), (-0.015, -0.011, 0.0009), (0.015, -0.011, 0.0009), (0.015, 0.0011, 0.0009), (0.00375, 0.0022, 0.0009), (0.0015, 0.011, 0.0009), (-0.015, 0.011, 0.0009)]
+        uniform token subdivisionScheme = "none"
+    }
+
+    def Cube "Collider_0" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </DamagedThermalPad_cracked/Looks/Degraded_cracked>
+        rel material:binding:physics = </DamagedThermalPad_cracked/PhysicsMaterials/DegradedPhys_cracked> (
+            bindMaterialAs = "weakerThanDescendants"
+        )
+        double size = 1
+        float3 xformOp:scale = (0.0165, 0.022, 0.0018)
+        double3 xformOp:translate = (-0.00675, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "Collider_1" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </DamagedThermalPad_cracked/Looks/Degraded_cracked>
+        rel material:binding:physics = </DamagedThermalPad_cracked/PhysicsMaterials/DegradedPhys_cracked> (
+            bindMaterialAs = "weakerThanDescendants"
+        )
+        double size = 1
+        float3 xformOp:scale = (0.0135, 0.0121, 0.0018)
+        double3 xformOp:translate = (0.00825, -0.0049499999999999995, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+}
+

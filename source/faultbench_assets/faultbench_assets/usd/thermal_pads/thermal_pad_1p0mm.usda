@@ -1,0 +1,59 @@
+#usda 1.0
+(
+    defaultPrim = "ThermalPad_1p0mm"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "ThermalPad_1p0mm" (
+    prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+)
+{
+    point3f physics:centerOfMass = (0, 0, 0)
+    float3 physics:diagonalInertia = (0.0000015, 0.0000015, 0.000002)
+    float physics:mass = 0.008
+
+    def Scope "Looks"
+    {
+        def Material "Silicone_1p0mm"
+        {
+            token outputs:surface.connect = </ThermalPad_1p0mm/Looks/Silicone_1p0mm/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.25, 0.65, 0.88)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+    }
+
+    def Scope "PhysicsMaterials"
+    {
+        def Material "SiliconePhys_1p0mm" (
+            prepend apiSchemas = ["PhysicsMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 1.3
+            float physics:restitution = 0.02
+            float physics:staticFriction = 1.45
+        }
+    }
+
+    def Cube "Body" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </ThermalPad_1p0mm/Looks/Silicone_1p0mm>
+        rel material:binding:physics = </ThermalPad_1p0mm/PhysicsMaterials/SiliconePhys_1p0mm> (
+            bindMaterialAs = "weakerThanDescendants"
+        )
+        double size = 1
+        float3 xformOp:scale = (0.03, 0.022, 0.001)
+        uniform token[] xformOpOrder = ["xformOp:scale"]
+    }
+}
+

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS & editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Local rollout traces / artifacts (reproducible via CLI)
+artifacts/
+outputs/
+*.trace.json
+MUJOCO_LOG.TXT

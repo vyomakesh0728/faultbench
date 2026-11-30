@@ -1,0 +1,72 @@
+#usda 1.0
+(
+    defaultPrim = "DamagedThermalPad_misaligned_remainder"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "DamagedThermalPad_misaligned_remainder" (
+    prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+)
+{
+    point3f physics:centerOfMass = (0, 0, 0)
+    float3 physics:diagonalInertia = (0.0000015, 0.0000015, 0.000002)
+    float physics:mass = 0.008
+
+    def Scope "Looks"
+    {
+        def Material "Degraded_misaligned_remainder"
+        {
+            token outputs:surface.connect = </DamagedThermalPad_misaligned_remainder/Looks/Degraded_misaligned_remainder/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.55, 0.48, 0.42)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.85
+                token outputs:surface
+            }
+        }
+    }
+
+    def Scope "PhysicsMaterials"
+    {
+        def Material "DegradedPhys_misaligned_remainder" (
+            prepend apiSchemas = ["PhysicsMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 1.2
+            float physics:restitution = 0.02
+            float physics:staticFriction = 1.35
+        }
+    }
+
+    def Mesh "Mesh" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        float3[] extent = [(-0.01275, -0.0099, -0.00075), (0.0135, 0.00935, 0.00145)]
+        int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
+        int[] faceVertexIndices = [7, 4, 5, 3, 1, 0, 7, 5, 6, 3, 2, 1, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]
+        rel material:binding = </DamagedThermalPad_misaligned_remainder/Looks/Degraded_misaligned_remainder>
+        point3f[] points = [(-0.01275, -0.0099, -0.00075), (0.0135, -0.00825, -0.00005), (0.012, 0.00935, -0.00005), (-0.00975, 0.0077, -0.00075), (-0.01275, -0.0099, 0.00075), (0.0135, -0.00825, 0.00145), (0.012, 0.00935, 0.00145), (-0.00975, 0.0077, 0.00075)]
+        uniform token subdivisionScheme = "none"
+    }
+
+    def Cube "Collider_0" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </DamagedThermalPad_misaligned_remainder/Looks/Degraded_misaligned_remainder>
+        rel material:binding:physics = </DamagedThermalPad_misaligned_remainder/PhysicsMaterials/DegradedPhys_misaligned_remainder> (
+            bindMaterialAs = "weakerThanDescendants"
+        )
+        double size = 1
+        float3 xformOp:scale = (0.0246, 0.01804, 0.0015)
+        double3 xformOp:translate = (0.0009, -0.00043999999999999996, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+}
+

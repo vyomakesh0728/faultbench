@@ -1,0 +1,83 @@
+#usda 1.0
+(
+    defaultPrim = "PeelAnvil"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "PeelAnvil"
+{
+    def Scope "Looks"
+    {
+        def Material "AnvilBase"
+        {
+            token outputs:surface.connect = </PeelAnvil/Looks/AnvilBase/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.2, 0.22, 0.26)
+                float inputs:metallic = 0.6
+                float inputs:opacity = 1
+                float inputs:roughness = 0.4
+                token outputs:surface
+            }
+        }
+
+        def Material "AnvilTopGrip"
+        {
+            token outputs:surface.connect = </PeelAnvil/Looks/AnvilTopGrip/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.18, 0.42, 0.48)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.7
+                token outputs:surface
+            }
+        }
+    }
+
+    def Scope "PhysicsMaterials"
+    {
+        def Material "AnvilPhys" (
+            prepend apiSchemas = ["PhysicsMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 1.25
+            float physics:restitution = 0.05
+            float physics:staticFriction = 1.4
+        }
+    }
+
+    def Cube "Base" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </PeelAnvil/Looks/AnvilBase>
+        rel material:binding:physics = </PeelAnvil/PhysicsMaterials/AnvilPhys> (
+            bindMaterialAs = "weakerThanDescendants"
+        )
+        double size = 1
+        float3 xformOp:scale = (0.07, 0.06, 0.02)
+        double3 xformOp:translate = (0, 0, 0.01)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "SupportPillar" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </PeelAnvil/Looks/AnvilTopGrip>
+        rel material:binding:physics = </PeelAnvil/PhysicsMaterials/AnvilPhys> (
+            bindMaterialAs = "weakerThanDescendants"
+        )
+        double size = 1
+        float3 xformOp:scale = (0.026, 0.01, 0.026)
+        double3 xformOp:translate = (0, 0, 0.033)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+}
+
