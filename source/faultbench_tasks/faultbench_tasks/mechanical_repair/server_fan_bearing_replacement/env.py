@@ -364,14 +364,15 @@ class ServerFanBearingReplacementEnv(NewtonTaskEnv):
         bz = self._episode.bore_top_z + 0.009
         pf = self._cfg.press_fit
 
-        # Check left arm stabilization on left ear of housing
+        # Check left arm stabilization on left ear of housing (must be active during extraction or seating)
         stab_dist = float(np.linalg.norm(ltcp - np.array([cx - 0.088, cy - 0.025, 0.044], dtype=np.float64)))
-        bimanual = self._telemetry.bimanual_stabilized or (stab_dist < 0.042)
+        left_stabilizing_now = stab_dist < 0.042
 
         # Check worn bearing extraction
         worn_p = bq[self._handles.worn_bearing_body_idx, :3].astype(np.float64)
         worn_sep = float(np.linalg.norm(worn_p - np.array([cx, cy, bz], dtype=np.float64)))
-        worn_extracted = self._telemetry.worn_bearing_extracted or (worn_sep >= pf.extract_release_sep_m)
+        was_extracted = self._telemetry.worn_bearing_extracted
+        worn_extracted = was_extracted or (worn_sep >= pf.extract_release_sep_m)
 
         # Check fresh bearing press-fit insertion & cocked-tilt fault
         fresh_row = bq[self._handles.fresh_bearing_body_idx]
@@ -380,7 +381,8 @@ class ServerFanBearingReplacementEnv(NewtonTaskEnv):
         f_xy = math.hypot(float(fresh_p[0]) - cx, float(fresh_p[1]) - cy)
         f_z = abs(float(fresh_p[2]) - bz)
         cocked = self._telemetry.cocked_insertion_fault
-        seated = self._telemetry.fresh_bearing_seated
+        was_seated = self._telemetry.fresh_bearing_seated
+        seated = was_seated
 
         if f_xy < 0.032 and f_z < 0.024:
             if fresh_tilt > pf.seat_tilt_tol_rad or f_xy > pf.seat_xy_tol_m:
@@ -388,19 +390,33 @@ class ServerFanBearingReplacementEnv(NewtonTaskEnv):
             elif worn_extracted and not cocked:
                 seated = True
 
-        # Rotor spin integration
+        # Bimanual stabilization only latches if left arm stabilizes during extraction or press-fit seating
+        bimanual = self._telemetry.bimanual_stabilized or (
+            left_stabilizing_now and ((not was_extracted and worn_extracted) or (not was_seated and seated))
+        )
+
+        # Rotor spin integration: only accumulate post-replacement free-spin after fresh bearing is seated & released
         cur_angle = float(self._state_0.joint_q.numpy()[self._rotor_q_index])
         d_ang = abs(cur_angle - self._prev_rotor_angle)
         self._prev_rotor_angle = cur_angle
         rotor_speed = abs(float(bqd[self._handles.fan_rotor_body_idx, 5]))
+        post_replacement_ready = (
+            worn_extracted and seated and (not self._holding_fresh) and (not cocked)
+        )
+        new_rot_total = self._telemetry.rotor_total_rotation_rad + (d_ang if post_replacement_ready else 0.0)
+        new_peak_speed = (
+            max(self._telemetry.peak_rotor_speed_rad_s, rotor_speed)
+            if post_replacement_ready
+            else self._telemetry.peak_rotor_speed_rad_s
+        )
 
         self._telemetry = BearingTelemetry(
             bimanual_stabilized=bimanual,
             worn_bearing_extracted=worn_extracted,
             fresh_bearing_seated=seated,
             cocked_insertion_fault=cocked,
-            rotor_total_rotation_rad=self._telemetry.rotor_total_rotation_rad + d_ang,
-            peak_rotor_speed_rad_s=max(self._telemetry.peak_rotor_speed_rad_s, rotor_speed),
+            rotor_total_rotation_rad=new_rot_total,
+            peak_rotor_speed_rad_s=new_peak_speed,
             peak_housing_force_n=max(self._telemetry.peak_housing_force_n, housing_f),
         )
 

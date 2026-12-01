@@ -51,7 +51,10 @@ class ThreadingPhysicsCfg:
     """Thread chasing and fastener seating physics parameters."""
 
     tap_align_xy_tol_m: float = 0.016
+    tap_align_z_tol_m: float = 0.015
     tap_align_tilt_tol_rad: float = 0.16
+    min_cw_step_yaw_rad: float = 0.004
+    min_tap_contact_force_n: float = 0.25
     tap_chase_rate_per_s: float = 1.05
     seat_xy_tol_m: float = 0.016
     seat_stiffness_n_per_m: float = 110.0

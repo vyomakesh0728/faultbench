@@ -54,9 +54,11 @@ class ExtractionPhysicsCfg:
     thread_stiffness_n_per_m: float = 120.0
     thread_damping_ns_per_m: float = 1.2
     max_thread_wrench_n: float = 1.8
-    unthread_rate_per_s: float = 1.05
-    engage_xy_tol_m: float = 0.022
-    engage_z_tol_m: float = 0.055
+    unthread_rate_per_s: float = 1.45
+    engage_xy_tol_m: float = 0.020
+    engage_z_tol_m: float = 0.015
+    min_ccw_step_yaw_rad: float = 0.002
+    min_engage_contact_force_n: float = 0.20
 
 
 @dataclass(frozen=True)

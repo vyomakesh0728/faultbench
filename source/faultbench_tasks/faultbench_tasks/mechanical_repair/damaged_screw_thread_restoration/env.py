@@ -63,6 +63,8 @@ class DamagedScrewThreadRestorationEnv(NewtonTaskEnv):
         self._last_gripper_cmd: float = 0.035
         self._holding_tap: bool = False
         self._holding_fastener: bool = False
+        self._prev_tap_yaw: float | None = None
+        self._step_boss_force_n: float = 0.0
         self._telemetry = RestorationTelemetry()
 
     @property
@@ -212,6 +214,8 @@ class DamagedScrewThreadRestorationEnv(NewtonTaskEnv):
         self._last_gripper_cmd = self._cfg.mount.ready_gripper_width
         self._holding_tap = False
         self._holding_fastener = False
+        self._prev_tap_yaw = None
+        self._step_boss_force_n = 0.0
         self._telemetry = RestorationTelemetry()
 
         ready_cmd = make_single_fr3_command(
@@ -295,6 +299,7 @@ class DamagedScrewThreadRestorationEnv(NewtonTaskEnv):
             chassis_f = 0.0
         if boss_f < 0.25:
             boss_f = 0.0
+        self._step_boss_force_n = max(self._step_boss_force_n, boss_f)
 
         self._grasp_sensor.update(self._state_0, self._contacts, observables=self._observables)
         assert self._grasp_sensor.force_matrix is not None
@@ -337,18 +342,28 @@ class DamagedScrewThreadRestorationEnv(NewtonTaskEnv):
         peak_tilt = self._telemetry.peak_tap_tilt_rad
         engaged = self._telemetry.fastener_engaged_in_boss
 
+        tap_row = bq[self._handles.tap_body_idx]
+        tap_yaw, tap_tilt = quat_to_yaw_and_tilt(tap_row[3:7])
+        delta_yaw = 0.0
+        if self._prev_tap_yaw is not None:
+            delta_yaw = ((tap_yaw - self._prev_tap_yaw + math.pi) % (2.0 * math.pi)) - math.pi
+        self._prev_tap_yaw = tap_yaw
+
         if self._holding_tap and self._last_tool_action > 0.2:
-            tap_row = bq[self._handles.tap_body_idx]
             tap_p = tap_row[:3].astype(np.float64)
-            _, tap_tilt = quat_to_yaw_and_tilt(tap_row[3:7])
             xy_err = math.hypot(float(tap_p[0]) - bx, float(tap_p[1]) - by)
             z_dist = abs(float(tap_p[2]) - (bz + 0.036))
-            if z_dist < 0.055 and xy_err < 0.040:
+            if z_dist < 0.025 and xy_err < 0.040:
                 peak_tilt = max(peak_tilt, tap_tilt)
                 if xy_err <= t_cfg.tap_align_xy_tol_m and tap_tilt <= t_cfg.tap_align_tilt_tol_rad:
-                    aligned_steps += 1
-                    if not cross_dmg:
-                        prog = min(1.0, prog + t_cfg.tap_chase_rate_per_s * self._cfg.sim.control_dt)
+                    if (
+                        z_dist <= t_cfg.tap_align_z_tol_m
+                        and delta_yaw <= -t_cfg.min_cw_step_yaw_rad
+                        and self._step_boss_force_n >= t_cfg.min_tap_contact_force_n
+                    ):
+                        aligned_steps += 1
+                        if not cross_dmg:
+                            prog = min(1.0, prog + t_cfg.tap_chase_rate_per_s * self._cfg.sim.control_dt)
                 else:
                     cross_dmg = True
 
@@ -372,6 +387,7 @@ class DamagedScrewThreadRestorationEnv(NewtonTaskEnv):
 
     def step(self, command: ActionCommand) -> SceneSnapshot:
         self._apply_command_targets(command)
+        self._step_boss_force_n = 0.0
         for _ in range(self._cfg.sim.substeps):
             self._step_physics_substep(track_telemetry=True)
         self._step_index += 1

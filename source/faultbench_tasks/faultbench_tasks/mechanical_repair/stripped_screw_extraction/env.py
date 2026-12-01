@@ -61,6 +61,8 @@ class StrippedScrewExtractionEnv(NewtonTaskEnv):
         self._last_gripper_cmd: float = 0.035
         self._held_tool: ToolKind | None = None
         self._holding_screw: bool = False
+        self._prev_extractor_yaw: float | None = None
+        self._step_standoff_force_n: float = 0.0
         self._telemetry = ExtractionTelemetry()
 
     @property
@@ -222,6 +224,8 @@ class StrippedScrewExtractionEnv(NewtonTaskEnv):
         self._last_gripper_cmd = self._cfg.mount.ready_gripper_width
         self._held_tool = None
         self._holding_screw = False
+        self._prev_extractor_yaw = None
+        self._step_standoff_force_n = 0.0
         self._telemetry = ExtractionTelemetry()
 
         ready_cmd = make_single_fr3_command(
@@ -312,6 +316,7 @@ class StrippedScrewExtractionEnv(NewtonTaskEnv):
         if pcb_net < 0.25:
             pcb_net = 0.0
         standoff_net = max(0.0, standoff_f - 0.20)
+        self._step_standoff_force_n = max(self._step_standoff_force_n, standoff_net)
 
         peak_pcb = max(self._telemetry.peak_pcb_contact_force_n, pcb_net)
         peak_standoff = max(self._telemetry.peak_standoff_force_n, standoff_net)
@@ -364,20 +369,35 @@ class StrippedScrewExtractionEnv(NewtonTaskEnv):
         correct_used = self._telemetry.correct_tool_used
 
         if self._held_tool == ToolKind.LEFT_HAND_EXTRACTOR and self._last_tool_action > 0.2:
-            tool_p = bq[self._handles.extractor_body_idx, :3].astype(np.float64)
+            tool_row = bq[self._handles.extractor_body_idx]
+            tool_p = tool_row[:3].astype(np.float64)
+            tool_yaw = pose_from_body_q(tool_row).yaw_rad
+            delta_yaw = 0.0
+            if self._prev_extractor_yaw is not None:
+                delta_yaw = ((tool_yaw - self._prev_extractor_yaw + math.pi) % (2.0 * math.pi)) - math.pi
+            self._prev_extractor_yaw = tool_yaw
             xy_err = float(np.linalg.norm(tool_p[:2] - screw_p[:2]))
-            z_err = abs(float(tool_p[2] - (screw_p[2] + 0.028)))
-            if xy_err < ext_cfg.engage_xy_tol_m and z_err < ext_cfg.engage_z_tol_m:
+            z_err = abs(float(tool_p[2] - (screw_p[2] + 0.036)))
+            if (
+                xy_err < ext_cfg.engage_xy_tol_m
+                and z_err < ext_cfg.engage_z_tol_m
+                and delta_yaw >= ext_cfg.min_ccw_step_yaw_rad
+                and (self._step_standoff_force_n >= ext_cfg.min_engage_contact_force_n or prog > 0.15)
+            ):
                 correct_used = True
                 eng_steps += 1
                 if prog < 1.0:
                     prog = min(1.0, prog + ext_cfg.unthread_rate_per_s * self._cfg.sim.control_dt)
         elif self._held_tool == ToolKind.STANDARD_DRIVER and self._last_tool_action > 0.2:
+            self._prev_extractor_yaw = None
             tool_p = bq[self._handles.standard_driver_body_idx, :3].astype(np.float64)
             xy_err = float(np.linalg.norm(tool_p[:2] - screw_p[:2]))
             if xy_err < ext_cfg.engage_xy_tol_m:
                 wrong_attempts += 1
                 prog = min(0.08, prog + 0.01)
+        else:
+            tool_row = bq[self._handles.extractor_body_idx]
+            self._prev_extractor_yaw = pose_from_body_q(tool_row).yaw_rad
 
         self._telemetry = ExtractionTelemetry(
             extraction_progress=prog,
@@ -391,6 +411,7 @@ class StrippedScrewExtractionEnv(NewtonTaskEnv):
 
     def step(self, command: ActionCommand) -> SceneSnapshot:
         self._apply_command_targets(command)
+        self._step_standoff_force_n = 0.0
         for _ in range(self._cfg.sim.substeps):
             self._step_physics_substep(track_telemetry=True)
         self._step_index += 1
