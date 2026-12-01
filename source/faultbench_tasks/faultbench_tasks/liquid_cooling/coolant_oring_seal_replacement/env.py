@@ -56,7 +56,13 @@ class CoolantOringSealReplacementEnv(NewtonTaskEnv):
         self._contact_sensor: SensorContact | None = None
         self._sensor_rows: dict[str, int] = {}
         self._grasp_sensor: SensorContact | None = None
+        self._grasp_sense_row: dict[int, int] = {}
+        self._grasp_cp_col: dict[int, int] = {}
         self._left_fingers: tuple[int, int] = (-1, -1)
+        self._held_seal_id: str | None = None
+        self._hold_steps: int = 0
+        self._loss_streak: int = 0
+        self._last_left_grip_cmd: float = 0.035
         self._safety = SafetyTelemetry()
         self._step_index = 0
         self._sim_time_s = 0.0
@@ -204,6 +210,22 @@ class CoolantOringSealReplacementEnv(NewtonTaskEnv):
             for row, s_idx in enumerate(self._contact_sensor.sensing_indices)
         }
         self._left_fingers = find_arm_fingers(self._model, self._handles.robots.left.tcp_body_idx)
+        grasp_counterparts: list[int] = [self._handles.damaged_seal_body_idx]
+        for h in self._handles.fresh_seals:
+            grasp_counterparts.extend([h.bot_body_idx, h.top_body_idx])
+        self._grasp_sensor = SensorContact(
+            self._model,
+            sensing_bodies=[self._left_fingers[0], self._left_fingers[1]],
+            counterpart_bodies=grasp_counterparts,
+            measure_total=False,
+            request_contact_attributes=False,
+        )
+        self._grasp_sense_row = {int(b): r for r, b in enumerate(self._grasp_sensor.sensing_indices)}
+        self._grasp_cp_col = {int(b): c for c, b in enumerate(self._grasp_sensor.counterpart_indices[0])}
+        self._held_seal_id = None
+        self._hold_steps = 0
+        self._loss_streak = 0
+        self._last_left_grip_cmd = self._cfg.robot.left_arm.ready_gripper_width
 
         self._safety = SafetyTelemetry()
         self._step_index = 0
@@ -240,6 +262,7 @@ class CoolantOringSealReplacementEnv(NewtonTaskEnv):
         targets[rh.dof_start : rh.dof_start + 7] = rq
         targets[rh.dof_start + 7 : rh.dof_start + 9] = (rg, rg)
         self._control.joint_target_q.assign(targets)
+        self._last_left_grip_cmd = float(lg)
 
     def _substep(self) -> None:
         assert self._solver is not None and self._state_0 is not None and self._state_1 is not None
@@ -298,6 +321,87 @@ class CoolantOringSealReplacementEnv(NewtonTaskEnv):
             unintended_drops=self._safety.unintended_drops,
         )
 
+    def _update_drop_tracking(self) -> int:
+        """Track bilateral left-finger grasps via SensorContact and count unintended mid-air drops."""
+        assert (
+            self._grasp_sensor is not None
+            and self._state_0 is not None
+            and self._contacts is not None
+            and self._handles is not None
+            and self._episode is not None
+        )
+        self._grasp_sensor.update(self._state_0, self._contacts, observables=self._observables)
+        assert self._grasp_sensor.force_matrix is not None
+        net_f = self._grasp_sensor.force_matrix.numpy()
+        bq = self._state_0.body_q.numpy()
+        left_tcp = bq[self._handles.robots.left.tcp_body_idx, :3].astype(np.float64)
+
+        r0 = self._grasp_sense_row[self._left_fingers[0]]
+        r1 = self._grasp_sense_row[self._left_fingers[1]]
+
+        candidates: list[tuple[str, tuple[int, ...], np.ndarray]] = [
+            (
+                "damaged_seal",
+                (self._handles.damaged_seal_body_idx,),
+                bq[self._handles.damaged_seal_body_idx, :3].astype(np.float64),
+            )
+        ]
+        for h in self._handles.fresh_seals:
+            pos = 0.5 * (bq[h.bot_body_idx, :3] + bq[h.top_body_idx, :3]).astype(np.float64)
+            candidates.append((h.seal_id, (h.bot_body_idx, h.top_body_idx), pos))
+
+        holding_id: str | None = None
+        best_force = 0.0
+        grip_closed = self._last_left_grip_cmd < 0.020
+        for obj_id, bodies, obj_pos in candidates:
+            f0 = sum(float(np.linalg.norm(net_f[r0, self._grasp_cp_col[b]])) for b in bodies)
+            f1 = sum(float(np.linalg.norm(net_f[r1, self._grasp_cp_col[b]])) for b in bodies)
+            dist = float(np.linalg.norm(left_tcp - obj_pos))
+            bilateral = (f0 > 0.02 and f1 > 0.02)
+            strong = (f0 + f1 > 0.08) and dist < 0.036 and grip_closed
+            if bilateral or strong:
+                if f0 + f1 > best_force:
+                    holding_id = obj_id
+                    best_force = f0 + f1
+
+        drops = self._safety.unintended_drops
+        if holding_id is not None:
+            if holding_id == self._held_seal_id:
+                self._hold_steps += 1
+            else:
+                self._held_seal_id = holding_id
+                self._hold_steps = 1
+            self._loss_streak = 0
+            return drops
+
+        if self._held_seal_id is not None:
+            self._loss_streak += 1
+            if self._loss_streak >= 2:
+                if self._hold_steps >= 4:
+                    rel_pos = next(pos for oid, _, pos in candidates if oid == self._held_seal_id)
+                    ep = self._episode
+                    if self._held_seal_id == "damaged_seal":
+                        bx, by = ep.scrap_bin_xy
+                        intended = math.hypot(rel_pos[0] - bx, rel_pos[1] - by) < 0.075
+                    else:
+                        px, py = ep.target_port.world_xy
+                        tx, ty = ep.tray_xy
+                        at_port = (
+                            math.hypot(rel_pos[0] - px, rel_pos[1] - py) < 0.045
+                            and rel_pos[2] < self._cfg.workcell.manifold_top_z + 0.022
+                        )
+                        at_tray = (
+                            math.hypot(rel_pos[0] - tx, rel_pos[1] - ty) < 0.110
+                            and rel_pos[2] < self._cfg.workcell.supply_tray_top_z + 0.022
+                        )
+                        intended = at_port or at_tray
+                    if not intended:
+                        drops += 1
+                self._held_seal_id = None
+                self._hold_steps = 0
+                self._loss_streak = 0
+        return drops
+
     def step(self, command: DualArmCommand | RobotCommand) -> SceneSnapshot:
         if self._state_0 is None or self._episode is None:
             raise RuntimeError("Environment must be reset(seed) before calling step()")
@@ -308,6 +412,7 @@ class CoolantOringSealReplacementEnv(NewtonTaskEnv):
 
         self._step_index += 1
         self._sim_time_s += self._cfg.sim.control_dt
+        unintended_drops = self._update_drop_tracking()
 
         # Update modeled pressure test from live physics state
         snap_pre = self.snapshot()
@@ -328,7 +433,7 @@ class CoolantOringSealReplacementEnv(NewtonTaskEnv):
             modeled_pressure_kpa=p_kpa,
             modeled_leak_rate_kpa_per_s=leak,
             pressure_test_active=active,
-            unintended_drops=self._safety.unintended_drops,
+            unintended_drops=unintended_drops,
         )
         return self.snapshot()
 

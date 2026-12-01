@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from faultbench.core.replay import run_rollout
+from faultbench.core.types import DualArmCommand
 from faultbench.core.verify import VerificationConfig, verify_task
 from faultbench.sim.dual_fr3 import FR3Kinematics
 from faultbench_tasks.liquid_cooling.cold_plate_unclogging import (
@@ -147,3 +149,72 @@ def test_task15_coolant_leak_detection_isolation_verify_task(shared_kinematics: 
         assert r.rubric_passed is True
         assert r.score == pytest.approx(1.0)
     assert all(f.caught for f in report.failure_reports)
+
+
+def test_task13_midair_drop_is_caught_by_grasp_sensor(shared_kinematics: FR3Kinematics) -> None:
+    """Adversarial regression: dropping the fresh O-ring in mid-air after LIFT_FRESH must fail no_unintended_drops."""
+    env = CoolantOringSealReplacementEnv()
+    snap = env.reset(0)
+    pol = make_oring_policy("oracle", kinematics=shared_kinematics)
+    pol.reset(env)
+    dropped = False
+    for _ in range(320):
+        cmd = pol.act(snap)
+        if pol.phase_name == "CARRY_PORT":
+            cmd = DualArmCommand(
+                left_arm_q=cmd.left_arm_q,
+                left_gripper_width=0.035,
+                right_arm_q=cmd.right_arm_q,
+                right_gripper_width=cmd.right_gripper_width,
+            )
+            dropped = True
+        snap = env.step(cmd)
+        if dropped and snap.safety.unintended_drops > 0:
+            break
+    rep = env.evaluate_rubric()
+    assert snap.safety.unintended_drops >= 1
+    assert rep.passed is False
+    assert "no_unintended_drops" in rep.failure_reasons
+
+
+def test_task14_skipping_initial_flow_diagnosis_fails_rubric(shared_kinematics: FR3Kinematics) -> None:
+    """Adversarial regression: skipping DIAG_* waypoints must fail flow_diagnosed even if final flow is restored."""
+
+    class _SkipDiagPolicy:
+        name = "skip_diag"
+
+        def __init__(self) -> None:
+            self._inner = make_cold_plate_policy("oracle", kinematics=shared_kinematics)
+            self._loaded = False
+
+        @property
+        def is_done(self) -> bool:
+            return self._inner.is_done
+
+        @property
+        def phase_name(self) -> str:
+            return self._inner.phase_name
+
+        def reset(self, env: ColdPlateUncloggingEnv) -> None:
+            self._inner.reset(env)
+            self._loaded = False
+
+        def act(self, snapshot):
+            if not self._loaded:
+                wps = [w for w in self._inner._build_plan(snapshot) if not w.name.startswith("DIAG_")]
+                self._inner._runner.load(
+                    wps,
+                    snapshot.left_arm_q,
+                    snapshot.left_gripper_width,
+                    snapshot.right_arm_q,
+                    snapshot.right_gripper_width,
+                )
+                self._inner._planned = True
+                self._loaded = True
+            return self._inner._runner.next_command()
+
+    env = ColdPlateUncloggingEnv()
+    res, _ = run_rollout(env, _SkipDiagPolicy(), seed=0, max_steps=900)
+    assert res.rubric.passed is False
+    assert "flow_diagnosed" in res.rubric.failure_reasons
+    assert res.rubric.criterion("flow_restored").passed is True

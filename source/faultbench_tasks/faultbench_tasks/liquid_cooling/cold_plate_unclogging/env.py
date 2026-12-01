@@ -291,9 +291,22 @@ class ColdPlateUncloggingEnv(NewtonTaskEnv):
         flow_lpm, dp_kpa = compute_modeled_flow(
             snap_pre, self._episode, self._cfg.rubric, self._cfg.physics, self._telemetry.valve_angle_rad
         )
+        deb_disp = math.hypot(
+            snap_pre.debris_pose.pos[0] - self._episode.debris_init_world_xy[0],
+            snap_pre.debris_pose.pos[1] - self._episode.debris_init_world_xy[1],
+        )
+        channel_still_clogged = (
+            deb_disp < 0.5 * self._cfg.rubric.min_clog_clearance_m
+            and not self._telemetry.tool_contacted_debris
+            and flow_lpm < self._cfg.rubric.min_restored_flow_lpm
+        )
         diag_done = self._telemetry.initial_diagnosis_done
         diag_flow = self._telemetry.initial_diagnosed_flow_lpm
-        if not diag_done and self._telemetry.valve_angle_rad >= self._cfg.rubric.min_valve_on_angle_rad:
+        if (
+            not diag_done
+            and self._telemetry.valve_angle_rad >= self._cfg.rubric.min_valve_on_angle_rad
+            and channel_still_clogged
+        ):
             diag_done = True
             diag_flow = flow_lpm
 
