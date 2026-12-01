@@ -102,9 +102,9 @@ def test_oracles_emit_single_arm_fr3_robot_command(fr3_kinematics: FR3Kinematics
 
 def test_task4_bent_cpu_socket_pin_restoration_verify(fr3_kinematics: FR3Kinematics) -> None:
     cfg = VerificationConfig(
-        seeds=(0, 7, 19, 42),
+        seeds=(0, 1, 7, 13, 19, 42),
         max_steps=500,
-        expected_coverage={"quadrant": 2, "bend_dir": 2},
+        expected_coverage={"quadrant": 3, "bend_dir": 2},
         expected_failures={
             "fail_unrestored_pin": "pin_geometry_restored",
             "fail_excessive_force": "force_control_safe",

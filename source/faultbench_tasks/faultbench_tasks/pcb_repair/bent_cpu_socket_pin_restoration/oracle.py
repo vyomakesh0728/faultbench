@@ -5,6 +5,9 @@ from __future__ import annotations
 import math
 from enum import Enum
 
+import numpy as np
+
+from faultbench.core.types import RobotCommand
 from faultbench.sim.dual_fr3 import FR3Kinematics
 from faultbench_assets.robots.dual_fr3_cfg import DUAL_FR3_DEFAULT_CFG, DualFR3WorkcellCfg, FR3ArmMountCfg
 from faultbench_tasks.pcb_repair._common import (
@@ -64,9 +67,10 @@ class BentPinOraclePolicy(SingleFR3WaypointPolicy):
         work_yaw = syaw + math.pi * 0.5
 
         # Approach cleanly outside the bent pin tip (at ±10 mm) and push back to vertical (0 rad)
+        # Closed-loop check in act() terminates STRAIGHTEN_PUSH as soon as pin reaches <= 0.015 rad.
         bend_sign = 1.0 if ep.initial_bend_rad >= 0.0 else -1.0
         start_local_x = bend_sign * 0.016
-        push_local_x = bend_sign * 0.0074
+        push_local_x = bend_sign * 0.0035
 
         def _world_pt(lx: float, ly: float, z: float) -> tuple[float, float, float]:
             return (bx + c * lx - s * ly, by + s * lx + c * ly, z)
@@ -123,6 +127,33 @@ class BentPinOraclePolicy(SingleFR3WaypointPolicy):
             ]
         )
         return plan
+
+    def act(self, snapshot: SceneSnapshot) -> RobotCommand:
+        if (
+            self._failure_mode == FailureMode.NONE
+            and self._waypoints
+            and not self._done
+            and self._waypoints[self._wp_idx].name == "STRAIGHTEN_PUSH"
+        ):
+            bend_sign = 1.0 if snapshot.episode.initial_bend_rad >= 0.0 else -1.0
+            if bend_sign * snapshot.bent_pin_angle_rad <= 0.015:
+                # Pin reached vertical: freeze push position, update HOLD_SETTLE & LIFT_CLEAR to lift straight up
+                cur_q = np.array(snapshot.arm_q, dtype=np.float64)
+                cur_g = float(snapshot.gripper_width)
+                tcp_x, tcp_y, tcp_z = snapshot.tcp_pos
+                work_yaw = snapshot.episode.socket_yaw_rad + math.pi * 0.5
+                for j in range(self._wp_idx + 1, min(len(self._waypoints), self._wp_idx + 3)):
+                    w = self._waypoints[j]
+                    if w.name == "HOLD_SETTLE":
+                        self._waypoints[j] = SingleFR3Waypoint(
+                            "HOLD_SETTLE", (tcp_x, tcp_y, tcp_z), work_yaw, _GRIP_TOOL, 12
+                        )
+                    elif w.name == "LIFT_CLEAR":
+                        self._waypoints[j] = SingleFR3Waypoint(
+                            "LIFT_CLEAR", (tcp_x, tcp_y, 0.145), work_yaw, _GRIP_TOOL, 24
+                        )
+                self._load_waypoint(self._wp_idx + 1, cur_q, cur_g)
+        return super().act(snapshot)
 
 
 def make_policy(
