@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FaultBench — 20-Task Video Gallery</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --badge: #21262d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      padding: 2rem 1.5rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    h1 { margin: 0 0 0.4rem; font-size: 1.75rem; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1.1rem;
+    }
+    .filters button {
+      background: var(--badge);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.35rem 0.85rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .filters button.active {
+      background: var(--accent);
+      color: #0d1117;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 1.5rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+      gap: 1.25rem;
+    }
+    @media (max-width: 540px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card.hidden { display: none; }
+    .card-head {
+      padding: 0.85rem 1rem 0.65rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.75rem;
+    }
+    .card-title { margin: 0; font-size: 1rem; font-weight: 600; }
+    .badge {
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: var(--badge);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.12rem 0.5rem;
+      white-space: nowrap;
+    }
+    .meta {
+      padding: 0 1rem 0.7rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    video {
+      width: 100%;
+      background: #000;
+      display: block;
+      aspect-ratio: 1282 / 480;
+    }
+    .card-foot {
+      padding: 0.55rem 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      border-top: 1px solid var(--border);
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>FaultBench — 20-Task Demonstration Gallery</h1>
+    <p class="subtitle">Full-resolution 30 FPS H.264 Newton simulation rollouts across all 6 AI infrastructure robotics repair domains.</p>
+    <div class="filters" id="filters">
+      <button class="active" data-domain="all">All (20)</button>
+      <button data-domain="gpu_thermal">GPU Thermal (3)</button>
+      <button data-domain="pcb_repair">PCB Repair (5)</button>
+      <button data-domain="mechanical_repair">Mechanical Repair (4)</button>
+      <button data-domain="liquid_cooling">Liquid Cooling (3)</button>
+      <button data-domain="networking">Networking (3)</button>
+      <button data-domain="fault_diagnosis">Fault Diagnosis (2)</button>
+    </div>
+  </header>
+
+  <main id="gallery"></main>
+
+  <script>
+    const TASKS = [
+      { n: 1, domain: "gpu_thermal", robot: "Single-arm FR3", title: "Thermal Paste Replacement", id: "gpu_thermal/thermal_paste_replacement", file: "thermal_paste_replacement_demo.mp4" },
+      { n: 2, domain: "gpu_thermal", robot: "Dual-arm FR3", title: "VRAM Thermal Pad Replacement", id: "gpu_thermal/vram_thermal_pad_replacement", file: "vram_pad_demo_seed42.mp4" },
+      { n: 3, domain: "gpu_thermal", robot: "Single-arm FR3", title: "Heatsink Fin Straightening", id: "gpu_thermal/heatsink_fin_straightening", file: "heatsink_fin_straightening_demo.mp4" },
+      { n: 4, domain: "pcb_repair", robot: "Single-arm FR3", title: "Bent CPU Socket Pin Restoration", id: "pcb_repair/bent_cpu_socket_pin_restoration", file: "bent_cpu_socket_pin_restoration_demo.mp4" },
+      { n: 5, domain: "pcb_repair", robot: "Single-arm FR3", title: "Capacitor Replacement & Microsoldering", id: "pcb_repair/capacitor_replacement_microsoldering", file: "capacitor_replacement_microsoldering_demo.mp4" },
+      { n: 6, domain: "pcb_repair", robot: "Single-arm FR3", title: "PCB Contamination & Corrosion Removal", id: "pcb_repair/pcb_contamination_corrosion_removal", file: "pcb_contamination_corrosion_removal_demo.mp4" },
+      { n: 7, domain: "pcb_repair", robot: "Single-arm FR3", title: "Motherboard Trace Damage Repair", id: "pcb_repair/motherboard_trace_damage_repair", file: "motherboard_trace_damage_repair_demo.mp4" },
+      { n: 8, domain: "pcb_repair", robot: "Single-arm FR3", title: "GPU PCB Warpage Inspection", id: "pcb_repair/gpu_pcb_warpage_inspection", file: "gpu_pcb_warpage_inspection_demo.mp4" },
+      { n: 9, domain: "mechanical_repair", robot: "Single-arm FR3", title: "Stripped Screw Extraction", id: "mechanical_repair/stripped_screw_extraction", file: "stripped_screw_extraction_demo.mp4" },
+      { n: 10, domain: "mechanical_repair", robot: "Single-arm FR3", title: "Damaged Screw Thread Restoration", id: "mechanical_repair/damaged_screw_thread_restoration", file: "damaged_screw_thread_restoration_demo.mp4" },
+      { n: 11, domain: "mechanical_repair", robot: "Single-arm UR10e", title: "Jammed Server Rail Recovery", id: "mechanical_repair/jammed_server_rail_recovery", file: "jammed_server_rail_recovery_demo.mp4" },
+      { n: 12, domain: "mechanical_repair", robot: "Dual-arm FR3", title: "Server Fan Bearing Replacement", id: "mechanical_repair/server_fan_bearing_replacement", file: "server_fan_bearing_replacement_demo.mp4" },
+      { n: 13, domain: "liquid_cooling", robot: "Dual-arm FR3", title: "Coolant O-Ring Seal Replacement", id: "liquid_cooling/coolant_oring_seal_replacement", file: "coolant_oring_seal_replacement_demo.mp4" },
+      { n: 14, domain: "liquid_cooling", robot: "Dual-arm FR3", title: "Cold Plate Unclogging", id: "liquid_cooling/cold_plate_unclogging", file: "cold_plate_unclogging_demo.mp4" },
+      { n: 15, domain: "liquid_cooling", robot: "Single-arm FR3", title: "Coolant Leak Detection & Isolation", id: "liquid_cooling/coolant_leak_detection_isolation", file: "coolant_leak_detection_isolation_demo.mp4" },
+      { n: 16, domain: "networking", robot: "Single-arm FR3", title: "Damaged Connector Latch Repair", id: "networking/damaged_connector_latch_repair", file: "damaged_connector_latch_repair_demo.mp4" },
+      { n: 17, domain: "networking", robot: "Dual-arm FR3", title: "Damaged Cable Retermination & Crimping", id: "networking/damaged_cable_retermination_crimping", file: "damaged_cable_retermination_crimping_demo.mp4" },
+      { n: 18, domain: "networking", robot: "Single-arm FR3", title: "Optical Fiber Inspection & Scratch Detection", id: "networking/optical_fiber_inspection_scratch_detection", file: "optical_fiber_inspection_scratch_detection_demo.mp4" },
+      { n: 19, domain: "fault_diagnosis", robot: "Dual-arm FR3", title: "Electrical Fault Diagnosis (Multimeter)", id: "fault_diagnosis/electrical_fault_diagnosis_multimeter", file: "electrical_fault_diagnosis_multimeter_demo.mp4" },
+      { n: 20, domain: "fault_diagnosis", robot: "Dual-arm FR3", title: "Multi-Fault Server Diagnosis & Restoration", id: "fault_diagnosis/multi_fault_server_diagnosis_restoration", file: "multi_fault_server_diagnosis_restoration_demo.mp4" }
+    ];
+
+    const gallery = document.getElementById("gallery");
+    for (const t of TASKS) {
+      const card = document.createElement("article");
+      card.className = "card";
+      card.dataset.domain = t.domain;
+      card.innerHTML = `
+        <div class="card-head">
+          <h2 class="card-title">#${t.n} ${t.title}</h2>
+          <span class="badge">${t.robot}</span>
+        </div>
+        <div class="meta">${t.id}</div>
+        <video controls playsinline preload="metadata" src="./${t.file}"></video>
+        <div class="card-foot">
+          <span>30 FPS H.264</span>
+          <a href="./${t.file}" download>Download MP4</a>
+        </div>
+      `;
+      gallery.appendChild(card);
+    }
+
+    document.getElementById("filters").addEventListener("click", (e) => {
+      if (e.target.tagName !== "BUTTON") return;
+      for (const b of document.querySelectorAll("#filters button")) b.classList.remove("active");
+      e.target.classList.add("active");
+      const domain = e.target.dataset.domain;
+      for (const card of document.querySelectorAll(".card")) {
+        card.classList.toggle("hidden", domain !== "all" && card.dataset.domain !== domain);
+      }
+    });
+  </script>
+</body>
+</html>
