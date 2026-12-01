@@ -31,15 +31,15 @@ faultbench-replay = "faultbench.cli:main_replay"
 faultbench-validate = "faultbench.cli:main_validate"
 
 [tool.setuptools.package-dir]
-faultbench = "source/faultbench/faultbench"
-faultbench_assets = "source/faultbench_assets/faultbench_assets"
-faultbench_tasks = "source/faultbench_tasks/faultbench_tasks"
+faultbench = "source/bench/faultbench"
+faultbench_assets = "source/assets/faultbench_assets"
+faultbench_tasks = "source/tasks/faultbench_tasks"
 
 [tool.setuptools.packages.find]
 where = [
-    "source/faultbench",
-    "source/faultbench_assets",
-    "source/faultbench_tasks",
+    "source/bench",
+    "source/assets",
+    "source/tasks",
 ]
 
 [tool.setuptools.package-data]

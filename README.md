@@ -39,7 +39,7 @@ faultbench/
 
 - **Task ID**: `gpu_thermal/vram_thermal_pad_replacement`
 - **Robot**: Dual-arm Franka Research 3 (`fr3_franka_hand.urdf`) with MuJoCo gravity compensation, PD joint control, and analytic IK (`newton.ik.IKSolver`).
-- **Reusable OpenUSD Assets** (`source/faultbench_assets/faultbench_assets/usd/`):
+- **Reusable OpenUSD Assets** (`source/assets/faultbench_assets/usd/`):
   - `gpu_pcb/gpu_pcb_assembly.usda`: ESD repair fixture, GPU PCB, fragile central silicon die, 4 dual-GDDR6X VRAM bank pedestals, corner clamps, and dual VRM keep-out banks.
   - `thermal_pads/thermal_pad_{1p0mm,1p5mm,2p0mm}.usda`: Fresh color-coded silicone thermal pads in `1.0 mm`, `1.5 mm`, and `2.0 mm` thicknesses.
   - `thermal_pads/release_liner_film.usda`: Protective PET release liner with extended pull-tab for bimanual peeling.

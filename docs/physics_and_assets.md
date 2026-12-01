@@ -50,6 +50,6 @@ This document records the exact physics modeling approximations and asset limita
 - **Supply tray, peel anvil & scrap bin**: Procedurally authored OpenUSD workcell fixtures with finger-clearance plinths and high-contrast thickness-coded fresh pads (`1.0 mm` bright cyan-blue, `1.5 mm` vivid mint-teal, `2.0 mm` coral-pink).
 
 ### 2.3 OpenUSD and Future Isaac Lab Integration
-- Every prop and workcell station is authored as standalone ASCII OpenUSD (`.usda`) under `source/faultbench_assets/faultbench_assets/usd/` with `upAxis = "Z"`, `metersPerUnit = 1.0`, `defaultPrim`, `UsdPhysics` (`RigidBodyAPI`, `CollisionAPI`, `MassAPI`, `MaterialAPI`), and `UsdShade` (`UsdPreviewSurface`) materials.
+- Every prop and workcell station is authored as standalone ASCII OpenUSD (`.usda`) under `source/assets/faultbench_assets/usd/` with `upAxis = "Z"`, `metersPerUnit = 1.0`, `defaultPrim`, `UsdPhysics` (`RigidBodyAPI`, `CollisionAPI`, `MassAPI`, `MaterialAPI`), and `UsdShade` (`UsdPreviewSurface`) materials.
 - `AssetCatalog` exposes `UsdAssetSpec.isaac_lab_usd_cfg()` dictionaries matching Isaac Lab's `UsdFileCfg` contract.
 - **Limitation**: FR3 arms are currently loaded from URDF (`add_urdf`) because `newton-assets/franka_emika_panda` ships URDF rather than a native FR3 USD; Isaac Lab integration will pair the shared `.usda` workcell/hardware/consumable assets with Isaac Lab's native `FRANKA_PANDA_CFG` / FR3 USD articulation config.

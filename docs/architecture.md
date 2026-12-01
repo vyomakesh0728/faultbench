@@ -4,7 +4,7 @@ This document records the upfront architectural design for `faultbench`, tracing
 
 ## 1. Systems Touched
 
-1. **Repository & Extension Layout**: Mirrors Isaac Lab's separation of core runtime (`source/faultbench`), shared OpenUSD/CAD asset library (`source/faultbench_assets`), and self-contained task packages (`source/faultbench_tasks`) while deliberately omitting RL/training frameworks.
+1. **Repository & Extension Layout**: Mirrors Isaac Lab's separation of core runtime (`source/bench`), shared OpenUSD/CAD asset library (`source/assets`), and self-contained task packages (`source/tasks`) while deliberately omitting RL/training frameworks.
 2. **OpenUSD Asset Pipeline**: Procedural CAD generation (`trimesh` + `pxr.Usd`, `UsdGeom`, `UsdPhysics`, `UsdShade`) writing canonical Z-up, 1.0 `metersPerUnit` `.usda` assets directly consumable by both Newton (`ModelBuilder.add_usd`) and Isaac Lab (`UsdFileCfg`).
 3. **Newton Simulation Runtime**: Dual-arm Franka Research 3 (`fr3_franka_hand.urdf`) articulated workcell stepped by Newton (`SolverMuJoCo`) with `CollisionPipeline`, `SensorContact` telemetry, and explicit peel-adhesion force coupling.
 4. **Domain & Verification Layer**: Typed domain models, seeded deterministic episode specifications, pure physics-derived rubrics, and SHA-256 deterministic rollout replay traces.
@@ -52,7 +52,7 @@ source/
   - `SceneSnapshot` is the read-only, JSON-serializable boundary between physics and downstream consumers (rubric, oracle, replay logger).
   - `evaluate_rubric(snapshot, episode, cfg, safety)` is a pure function with zero side effects.
   - `DualFR3Oracle` owns only its explicit `OraclePhase` state machine and outputs `DualArmCommand` joint/gripper targets.
-- **One way to add a task**: Drop a self-contained directory under `source/faultbench_tasks/faultbench_tasks/<domain>/<task_id>/` implementing `NewtonTaskEnv`, register it in `registry.py`, and reference shared OpenUSD assets from `faultbench_assets`.
+- **One way to add a task**: Drop a self-contained directory under `source/tasks/faultbench_tasks/<domain>/<task_id>/` implementing `NewtonTaskEnv`, register it in `registry.py`, and reference shared OpenUSD assets from `faultbench_assets`.
 - **Clean Isaac Lab migration boundary**: Every physical prop (GPU PCB assembly, fresh thermal pads in 1.0/1.5/2.0 mm thickness variants, hinged release liner, 4 damaged pad variants, supply tray, peel jig, scrap bin) is authored as a standalone OpenUSD `.usda` asset with standard `UsdPhysics` schemas and indexed in `AssetCatalog`.
 
 ---
