@@ -18,6 +18,14 @@ from faultbench.core.types import (
     TaskPriority,
     TaskStatus,
 )
+from faultbench.core.verify import (
+    FailureVerificationReport,
+    SeedVerificationReport,
+    TaskVerificationReport,
+    VerificationConfig,
+    format_verification_report,
+    verify_task,
+)
 from faultbench.core.video import (
     CameraSpec,
     NewtonVideoRecorder,
@@ -28,6 +36,7 @@ from faultbench.core.video import (
 __all__ = [
     "CameraSpec",
     "DualArmCommand",
+    "FailureVerificationReport",
     "NewtonTaskEnv",
     "NewtonVideoRecorder",
     "ReplayFrame",
@@ -35,13 +44,18 @@ __all__ = [
     "RolloutResult",
     "RubricCriterion",
     "RubricReport",
+    "SeedVerificationReport",
     "SeededRNG",
     "TaskMeta",
     "TaskPriority",
     "TaskStatus",
+    "TaskVerificationReport",
+    "VerificationConfig",
     "VideoConfig",
     "VideoMetadata",
     "compute_trace_digest",
+    "format_verification_report",
     "replay_trace",
     "run_rollout",
+    "verify_task",
 ]

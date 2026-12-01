@@ -138,11 +138,17 @@ def evaluate_rubric(
         and telemetry.peak_vrm_contact_force_n <= cfg.max_vrm_contact_force_n
     )
 
-    # 9. Stage-by-stage integrity: zero unintended drops & clean scrap-bin disposal
+    # 9. Stage-by-stage integrity: explicit grasp milestones, zero drops, & full scrap-bin disposal
     audit = snapshot.stage_audit
     drop_count = len(audit.unintended_drops)
+    grasps_ok = (
+        audit.damaged_pad_grasped
+        and audit.fresh_pad_grasped
+        and audit.liner_grasped_by_right
+    )
     stage_ok = (
         drop_count == 0
+        and grasps_ok
         and audit.damaged_pad_disposed_in_bin
         and audit.liner_disposed_in_bin
         and audit.bimanual_peel_verified
@@ -231,9 +237,10 @@ def evaluate_rubric(
             name="stage_integrity",
             passed=stage_ok,
             value=float(drop_count),
-            threshold="0 drops, dmg_bin=True, liner_bin=True, bimanual_peel=True",
+            threshold="0 drops, all grasps verified, dmg_bin=True, full_liner_bin=True, bimanual_peel=True",
             detail=(
-                f"drops={drop_count}, dmg_in_bin={audit.damaged_pad_disposed_in_bin}, "
+                f"drops={drop_count}, grasps=({audit.damaged_pad_grasped},{audit.fresh_pad_grasped},{audit.liner_grasped_by_right}), "
+                f"dmg_in_bin={audit.damaged_pad_disposed_in_bin}, "
                 f"liner_in_bin={audit.liner_disposed_in_bin}, bimanual_peel={audit.bimanual_peel_verified}, "
                 f"peak_curl={audit.peak_liner_curl_deg:.1f} deg"
             ),

@@ -67,3 +67,15 @@ class NewtonTaskEnv(ABC):
     def camera_presets(self) -> dict[str, CameraSpec]:
         """Named camera viewpoints for video recording (override per task as needed)."""
         return dict(DEFAULT_CAMERAS)
+
+    def dynamic_prop_body_indices(self) -> tuple[int, ...]:
+        """Dynamic prop body indices monitored for floor tunneling during verification."""
+        return ()
+
+    def domain_coverage_tags(self, snapshot: Any) -> dict[str, str]:
+        """Categorical domain axes exercised by ``snapshot`` (e.g. site, variant, size)."""
+        return {}
+
+    def verification_metrics(self, snapshot: Any) -> dict[str, Any]:
+        """Task-specific physics telemetry checked and reported by ``verify_task``."""
+        return {}

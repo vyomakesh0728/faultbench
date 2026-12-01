@@ -347,3 +347,24 @@ def test_rubric_rejects_interrogate_adversarial_exploits() -> None:
     )
     rep7 = evaluate_rubric(SceneSnapshot(**{**snap.__dict__, "stage_audit": dropped_audit}), ep, RubricCfg(), safety)
     assert rep7.passed is False and "stage_integrity" in rep7.failure_reasons
+
+    # 8. Missing any required grasp milestone fails stage_integrity even with 0 drops
+    for missing_field in ("damaged_pad_grasped", "fresh_pad_grasped", "liner_grasped_by_right"):
+        kw = {
+            "damaged_pad_grasped": True,
+            "damaged_pad_disposed_in_bin": True,
+            "fresh_pad_grasped": True,
+            "liner_grasped_by_right": True,
+            "bimanual_peel_verified": True,
+            "liner_disposed_in_bin": True,
+            "peak_liner_curl_deg": 25.0,
+            "unintended_drops": (),
+        }
+        kw[missing_field] = False
+        rep_m = evaluate_rubric(
+            SceneSnapshot(**{**snap.__dict__, "stage_audit": StageAudit(**kw)}),  # type: ignore[arg-type]
+            ep,
+            RubricCfg(),
+            safety,
+        )
+        assert rep_m.passed is False and "stage_integrity" in rep_m.failure_reasons

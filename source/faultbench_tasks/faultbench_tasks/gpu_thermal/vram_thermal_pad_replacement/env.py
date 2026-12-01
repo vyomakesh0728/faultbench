@@ -121,10 +121,8 @@ class VramThermalPadReplacementEnv(NewtonTaskEnv):
         self._right_finger_bodies: tuple[int, int] = (-1, -1)
         self._grasp_state = GraspState()
         self._stage_audit = StageAudit()
-        self._left_held_lifted: bool = False
-        self._right_held_lifted: bool = False
-        self._left_grasp_z0: float | None = None
-        self._right_grasp_z0: float | None = None
+        self._left_hold_steps: int = 0
+        self._right_hold_steps: int = 0
         self._left_loss_streak: int = 0
         self._right_loss_streak: int = 0
         self._left_tracked_obj: str | None = None
@@ -156,6 +154,32 @@ class VramThermalPadReplacementEnv(NewtonTaskEnv):
         if self._model is None or self._state_0 is None:
             raise RuntimeError("Environment must be reset(seed) before rendering")
         return self._model, self._state_0
+
+    def dynamic_prop_body_indices(self) -> tuple[int, ...]:
+        if self._handles is None:
+            return ()
+        indices = [self._handles.damaged_pad_body_idx]
+        for h in self._handles.fresh_pads:
+            indices.extend([h.pad_body_idx, h.pad_top_body_idx, *h.liner_seg_body_indices])
+        return tuple(indices)
+
+    def domain_coverage_tags(self, snapshot: SceneSnapshot) -> dict[str, str]:
+        ep = snapshot.episode
+        return {
+            "site": ep.target_site.site_id,
+            "thickness": ep.required_thickness.value,
+            "damage": ep.damage_variant.value,
+        }
+
+    def verification_metrics(self, snapshot: SceneSnapshot) -> dict[str, float | int]:
+        audit = snapshot.stage_audit
+        safety = snapshot.safety
+        return {
+            "drops": len(audit.unintended_drops),
+            "curl_deg": round(float(audit.peak_liner_curl_deg), 2),
+            "seat_n": round(float(safety.peak_seating_force_n), 3),
+            "comp_mm": round(float(safety.peak_pad_compression_mm), 4),
+        }
 
     def camera_presets(self) -> dict[str, CameraSpec]:
         ep = self._episode
@@ -385,10 +409,8 @@ class VramThermalPadReplacementEnv(NewtonTaskEnv):
         self._safety = SafetyTelemetry()
         self._grasp_state = GraspState()
         self._stage_audit = StageAudit()
-        self._left_held_lifted = False
-        self._right_held_lifted = False
-        self._left_grasp_z0 = None
-        self._right_grasp_z0 = None
+        self._left_hold_steps = 0
+        self._right_hold_steps = 0
         self._left_loss_streak = 0
         self._right_loss_streak = 0
         self._left_tracked_obj = None
@@ -692,84 +714,76 @@ class VramThermalPadReplacementEnv(NewtonTaskEnv):
         left_obj_map = {oid: (pos, vel) for oid, _, pos, vel in left_objects}
         right_obj_map = {oid: (pos, vel) for oid, _, pos, vel in right_objects}
 
-        # Left arm tracking (arms drop detection once lifted >= 8 mm above initial grasp height)
+        # Left arm tracking (arms immediately after >=2 confirmed closed-jaw contact steps; no height blind spot)
         left_intentionally_opening = (
             not left_closed_cmd or command.left_gripper_width > self._prev_left_grip_cmd + 1e-4
         )
         if left_holding is not None:
-            pos_l, _ = left_obj_map[left_holding]
             if self._left_tracked_obj != left_holding:
                 self._left_tracked_obj = left_holding
-                self._left_grasp_z0 = float(pos_l[2])
-                self._left_held_lifted = False
+                self._left_hold_steps = 1
+            else:
+                self._left_hold_steps += 1
             self._left_loss_streak = 0
-            if self._left_grasp_z0 is not None and float(pos_l[2]) > self._left_grasp_z0 + 0.008:
-                self._left_held_lifted = True
         elif self._left_tracked_obj is not None:
             if left_intentionally_opening:
                 self._left_tracked_obj = None
-                self._left_grasp_z0 = None
-                self._left_held_lifted = False
+                self._left_hold_steps = 0
                 self._left_loss_streak = 0
             else:
                 pos_l, vel_l = left_obj_map[self._left_tracked_obj]
                 dist_l = float(np.linalg.norm(left_tcp - pos_l))
-                if dist_l > 0.036 or float(vel_l[2]) < -0.18:
+                if dist_l > 0.032 or float(vel_l[2]) < -0.15:
                     self._left_loss_streak += 1
-                    if self._left_held_lifted and self._left_loss_streak >= 2:
+                    if self._left_hold_steps >= 2 and self._left_loss_streak >= 2:
                         drops.append(
                             DropEvent(
                                 step_index=self._step_index,
                                 arm="left",
                                 object_id=self._left_tracked_obj,
                                 drop_pos=(float(pos_l[0]), float(pos_l[1]), float(pos_l[2])),
-                                reason="lost_finger_contact_mid_transit",
+                                reason="lost_finger_contact_while_closed",
                             )
                         )
                         self._left_tracked_obj = None
-                        self._left_grasp_z0 = None
-                        self._left_held_lifted = False
+                        self._left_hold_steps = 0
                         self._left_loss_streak = 0
                 else:
                     self._left_loss_streak = 0
 
-        # Right arm tracking (arms drop detection once lifted >= 8 mm above initial grasp height)
+        # Right arm tracking (arms immediately after >=2 confirmed closed-jaw contact steps; no height blind spot)
         right_intentionally_opening = (
             not right_closed_cmd or command.right_gripper_width > self._prev_right_grip_cmd + 1e-4
         )
         if right_holding is not None:
-            pos_r, _ = right_obj_map[right_holding]
             if self._right_tracked_obj != right_holding:
                 self._right_tracked_obj = right_holding
-                self._right_grasp_z0 = float(pos_r[2])
-                self._right_held_lifted = False
+                self._right_hold_steps = 1
+            else:
+                self._right_hold_steps += 1
             self._right_loss_streak = 0
-            if self._right_grasp_z0 is not None and float(pos_r[2]) > self._right_grasp_z0 + 0.008:
-                self._right_held_lifted = True
         elif self._right_tracked_obj is not None:
             if right_intentionally_opening:
                 self._right_tracked_obj = None
-                self._right_grasp_z0 = None
-                self._right_held_lifted = False
+                self._right_hold_steps = 0
                 self._right_loss_streak = 0
             else:
                 pos_r, vel_r = right_obj_map[self._right_tracked_obj]
                 dist_r = float(np.linalg.norm(right_tcp - pos_r))
-                if dist_r > 0.048 or float(vel_r[2]) < -0.18:
+                if dist_r > 0.044 or float(vel_r[2]) < -0.15:
                     self._right_loss_streak += 1
-                    if self._right_held_lifted and self._right_loss_streak >= 2:
+                    if self._right_hold_steps >= 2 and self._right_loss_streak >= 2:
                         drops.append(
                             DropEvent(
                                 step_index=self._step_index,
                                 arm="right",
                                 object_id=self._right_tracked_obj,
                                 drop_pos=(float(pos_r[0]), float(pos_r[1]), float(pos_r[2])),
-                                reason="lost_finger_contact_mid_transit",
+                                reason="lost_finger_contact_while_closed",
                             )
                         )
                         self._right_tracked_obj = None
-                        self._right_grasp_z0 = None
-                        self._right_held_lifted = False
+                        self._right_hold_steps = 0
                         self._right_loss_streak = 0
                 else:
                     self._right_loss_streak = 0
@@ -806,8 +820,9 @@ class VramThermalPadReplacementEnv(NewtonTaskEnv):
             req_tracker.detached and self._bimanual_contact_peel_seen
         )
         dmg_in_bin = self._is_in_scrap_bin(dmg_pos)
-        liner_in_bin = req_tracker.detached and (
-            self._is_in_scrap_bin(req_lin_seg1) or self._is_in_scrap_bin(req_lin_tab)
+        # Require the ENTIRE 4-segment flexible liner (FilmSeg_0..2 + PullTab) to rest inside the bin cavity
+        liner_in_bin = req_tracker.detached and all(
+            self._is_in_scrap_bin(bq[b, :3]) for b in req_handle.liner_seg_body_indices
         )
 
         self._stage_audit = StageAudit(
