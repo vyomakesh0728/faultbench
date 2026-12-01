@@ -75,11 +75,18 @@ class DamagedConnectorLatchRepairEnv(NewtonTaskEnv):
         self._contact_sensor: SensorContact | None = None
         self._sensor_rows: dict[str, int] = {}
         self._grasp_sensor: SensorContact | None = None
+        self._grasp_sense_row: dict[int, int] = {}
+        self._grasp_cp_col: dict[int, int] = {}
         self._finger_bodies: tuple[int, int] = (-1, -1)
         self._telemetry = LatchTelemetry()
         self._connector_ever_mated: bool = False
+        self._released_after_mate: bool = False
+        self._pull_grasp_engaged: bool = False
+        self._pull_start_tcp_z: float = 0.0
+        self._pull_max_lift_m: float = 0.0
         self._pull_test_active: bool = False
-        self._prev_held_body: int | None = None
+        self._held_midair_body: int | None = None
+        self._held_loss_streak: int = 0
         self._prev_grip_cmd: float = 0.038
         self._step_index: int = 0
         self._sim_time_s: float = 0.0
@@ -268,11 +275,18 @@ class DamagedConnectorLatchRepairEnv(NewtonTaskEnv):
             measure_total=False,
             request_contact_attributes=False,
         )
+        self._grasp_sense_row = {int(b): r for r, b in enumerate(self._grasp_sensor.sensing_indices)}
+        self._grasp_cp_col = {int(b): c for c, b in enumerate(self._grasp_sensor.counterpart_indices[0])}
 
         self._telemetry = LatchTelemetry()
         self._connector_ever_mated = False
+        self._released_after_mate = False
+        self._pull_grasp_engaged = False
+        self._pull_start_tcp_z = 0.0
+        self._pull_max_lift_m = 0.0
         self._pull_test_active = False
-        self._prev_held_body = None
+        self._held_midair_body = None
+        self._held_loss_streak = 0
         self._prev_grip_cmd = self._cfg.arm_mount.ready_gripper_width
         self._step_index = 0
         self._sim_time_s = 0.0
@@ -390,9 +404,16 @@ class DamagedConnectorLatchRepairEnv(NewtonTaskEnv):
         )
         self._state_0, self._state_1 = self._state_1, self._state_0
 
-    def _update_telemetry(self, tool_action: float) -> None:
+    def _finger_forces_on_body(self, net_f: np.ndarray, body_idx: int) -> tuple[float, float]:
+        r0 = self._grasp_sense_row[self._finger_bodies[0]]
+        r1 = self._grasp_sense_row[self._finger_bodies[1]]
+        col = self._grasp_cp_col[body_idx]
+        return float(np.linalg.norm(net_f[r0, col])), float(np.linalg.norm(net_f[r1, col]))
+
+    def _update_telemetry(self, is_control_step_end: bool) -> None:
         assert (
             self._contact_sensor is not None
+            and self._grasp_sensor is not None
             and self._state_0 is not None
             and self._contacts is not None
             and self._handles is not None
@@ -401,12 +422,17 @@ class DamagedConnectorLatchRepairEnv(NewtonTaskEnv):
         self._contact_sensor.update(self._state_0, self._contacts, observables=self._observables)
         forces = self._contact_sensor.total_force.numpy()
 
+        self._grasp_sensor.update(self._state_0, self._contacts, observables=self._observables)
+        assert self._grasp_sensor.force_matrix is not None
+        grasp_f = self._grasp_sensor.force_matrix.numpy()
+
         target_row = self._sensor_rows[self._handles.target_port_shape_label]
         keepout_row = self._sensor_rows[self._handles.keepout_port_shape_label]
         port_f = float(np.linalg.norm(forces[target_row]))
         keepout_f = float(np.linalg.norm(forces[keepout_row]))
 
         bq = self._state_0.body_q.numpy()
+        tcp_p = bq[self._handles.arm.tcp_body_idx, :3].astype(np.float64)
         conn_p = bq[self._handles.connector_body_idx, :3].astype(np.float64)
         conn_yaw, _ = quat_to_yaw_and_tilt(bq[self._handles.connector_body_idx, 3:7])
 
@@ -454,12 +480,30 @@ class DamagedConnectorLatchRepairEnv(NewtonTaskEnv):
         ):
             port_detent = True
 
-        # Pull-retention test tracking (triggered by tool_action > 0.5 after mating)
+        # Physical pull-retention test verification (requires bilateral finger grasp on mated connector + upward TCP pull)
         pull_attempted = self._telemetry.pull_test_attempted
         pull_max_disp = self._telemetry.pull_test_max_displacement_m
-        if self._connector_ever_mated and tool_action > 0.5:
-            pull_attempted = True
-            self._pull_test_active = True
+        f_conn_l, f_conn_r = self._finger_forces_on_body(grasp_f, self._handles.connector_body_idx)
+        bilateral_conn_contact = (f_conn_l > 0.05 and f_conn_r > 0.05)
+
+        if self._connector_ever_mated:
+            if not self._released_after_mate and self._prev_grip_cmd > 0.020 and not bilateral_conn_contact:
+                self._released_after_mate = True
+            if (
+                self._released_after_mate
+                and not self._pull_grasp_engaged
+                and bilateral_conn_contact
+                and port_xy_err < 0.015
+                and self._prev_grip_cmd < 0.015
+            ):
+                self._pull_grasp_engaged = True
+                self._pull_start_tcp_z = float(tcp_p[2])
+                self._pull_test_active = True
+            if self._pull_grasp_engaged and self._prev_grip_cmd < 0.015:
+                lift = float(tcp_p[2]) - self._pull_start_tcp_z
+                self._pull_max_lift_m = max(self._pull_max_lift_m, lift)
+                if self._pull_max_lift_m >= 0.012:
+                    pull_attempted = True
         if self._pull_test_active:
             disp = float(
                 np.linalg.norm(
@@ -467,6 +511,40 @@ class DamagedConnectorLatchRepairEnv(NewtonTaskEnv):
                 )
             )
             pull_max_disp = max(pull_max_disp, disp)
+
+        # Bilateral grasp & unintended mid-air drop tracking via SensorContact
+        unintended_drops = self._telemetry.unintended_drops
+        if is_control_step_end:
+            tracked_bodies = [self._handles.connector_body_idx, self._handles.damaged_latch_body_idx]
+            tracked_bodies.extend(h.body_idx for h in self._handles.spare_latches)
+
+            currently_held: int | None = None
+            for b_idx in tracked_bodies:
+                fl, fr = self._finger_forces_on_body(grasp_f, b_idx)
+                if fl > 0.05 and fr > 0.05:
+                    currently_held = b_idx
+                    break
+
+            if currently_held is not None:
+                bz = float(bq[currently_held, 2])
+                if bz > 0.058:
+                    self._held_midair_body = currently_held
+                    self._held_loss_streak = 0
+                elif self._held_midair_body == currently_held:
+                    # Lowered safely to benchtop/fixture height (< 58 mm)
+                    self._held_midair_body = None
+                    self._held_loss_streak = 0
+            elif self._held_midair_body is not None:
+                bz = float(bq[self._held_midair_body, 2])
+                if bz > 0.058:
+                    self._held_loss_streak += 1
+                    if self._held_loss_streak >= 2:
+                        unintended_drops += 1
+                        self._held_midair_body = None
+                        self._held_loss_streak = 0
+                else:
+                    self._held_midair_body = None
+                    self._held_loss_streak = 0
 
         self._telemetry = LatchTelemetry(
             installed_latch_id=installed_id,
@@ -477,17 +555,18 @@ class DamagedConnectorLatchRepairEnv(NewtonTaskEnv):
             pull_test_max_displacement_m=pull_max_disp,
             peak_port_mate_force_n=peak_mate,
             peak_keepout_force_n=peak_keepout,
-            unintended_drops=self._telemetry.unintended_drops,
+            unintended_drops=unintended_drops,
         )
 
     def step(self, command: ActionCommand) -> SceneSnapshot:
         """Advance Newton physics by one control step under ``command``."""
         if self._state_0 is None or self._episode is None:
             raise RuntimeError("Environment must be reset(seed) before calling step()")
-        tool_action = self._apply_command_targets(command)
-        for _ in range(self._cfg.sim.substeps):
+        self._apply_command_targets(command)
+        n_sub = self._cfg.sim.substeps
+        for sub_idx in range(n_sub):
             self._step_physics_substep(apply_couplings=True)
-            self._update_telemetry(tool_action)
+            self._update_telemetry(is_control_step_end=(sub_idx == n_sub - 1))
         self._step_index += 1
         self._sim_time_s = self._step_index * self._cfg.sim.control_dt
         return self.snapshot()
