@@ -1,0 +1,306 @@
+"""Newton simulation environment for Task #6: PCB contamination and corrosion removal."""
+
+from __future__ import annotations
+
+import math
+
+import newton
+import numpy as np
+import warp as wp
+from newton.sensors import SensorContact
+
+from faultbench.core.env import NewtonTaskEnv
+from faultbench.core.types import ActionCommand, RubricReport
+from faultbench.core.video import CameraSpec
+from faultbench_tasks.pcb_repair._common import (
+    apply_single_fr3_targets,
+    body_pose_from_state,
+    build_mujoco_solver,
+    extract_single_arm_command,
+    find_arm_finger_bodies,
+    make_single_fr3_ready_command,
+)
+from faultbench_tasks.pcb_repair.pcb_contamination_corrosion_removal.cfg import TaskCfg
+from faultbench_tasks.pcb_repair.pcb_contamination_corrosion_removal.domain import (
+    CleaningTelemetry,
+    EpisodeSpec,
+    SceneSnapshot,
+    sample_episode_spec,
+)
+from faultbench_tasks.pcb_repair.pcb_contamination_corrosion_removal.rubric import evaluate_rubric
+from faultbench_tasks.pcb_repair.pcb_contamination_corrosion_removal.scene import (
+    CorrosionSceneHandles,
+    build_corrosion_removal_model,
+)
+
+
+class PcbContaminationCorrosionRemovalEnv(NewtonTaskEnv):
+    """Single-arm FR3 PCB contamination & corrosion removal environment backed by Newton SolverMuJoCo."""
+
+    task_id = "pcb_repair/pcb_contamination_corrosion_removal"
+
+    def __init__(self, cfg: TaskCfg | None = None) -> None:
+        self._cfg = cfg if cfg is not None else TaskCfg()
+        self._episode: EpisodeSpec | None = None
+        self._model: newton.Model | None = None
+        self._handles: CorrosionSceneHandles | None = None
+        self._solver: newton.solvers.SolverMuJoCo | None = None
+        self._state_0: newton.State | None = None
+        self._state_1: newton.State | None = None
+        self._control: newton.Control | None = None
+        self._contacts: newton.Contacts | None = None
+        self._observables = None
+        self._contact_sensor: SensorContact | None = None
+        self._sensor_rows: dict[str, int] = {}
+        self._grasp_sensor: SensorContact | None = None
+        self._grasp_sense_row: dict[int, int] = {}
+        self._grasp_cp_col: dict[int, int] = {}
+        self._finger_bodies: tuple[int, int] = (-1, -1)
+        self._cell_residues: list[float] = []
+        self._peak_wipe_force_n = 0.0
+        self._peak_smd_force_n = 0.0
+        self._tool_grasped_ever = False
+        self._tool_currently_grasped = False
+        self._unintended_drops = 0
+        self._step_index = 0
+        self._sim_time_s = 0.0
+
+    @property
+    def cfg(self) -> TaskCfg:
+        return self._cfg
+
+    @property
+    def control_fps(self) -> float:
+        return float(self._cfg.sim.control_hz)
+
+    @property
+    def episode(self) -> EpisodeSpec:
+        if self._episode is None:
+            raise RuntimeError("Environment must be reset(seed) before accessing episode")
+        return self._episode
+
+    def render_source(self) -> tuple[newton.Model, newton.State]:
+        if self._model is None or self._state_0 is None:
+            raise RuntimeError("Environment must be reset(seed) before rendering")
+        return self._model, self._state_0
+
+    def dynamic_prop_body_indices(self) -> tuple[int, ...]:
+        if self._handles is None:
+            return ()
+        return (self._handles.swab_body_idx, self._handles.debris_body_idx)
+
+    def domain_coverage_tags(self, snapshot: SceneSnapshot) -> dict[str, str]:
+        return {
+            "zone": snapshot.episode.zone.value,
+            "ctype": snapshot.episode.contamination_type.value,
+        }
+
+    def verification_metrics(self, snapshot: SceneSnapshot) -> dict[str, float | int]:
+        return {
+            "residue": round(snapshot.cleaning.mean_residue_ratio, 3),
+            "wipe_f_n": round(snapshot.cleaning.peak_wipe_force_n, 3),
+            "smd_f_n": round(snapshot.cleaning.peak_smd_contact_force_n, 3),
+            "drops": snapshot.unintended_drops,
+        }
+
+    def camera_presets(self) -> dict[str, CameraSpec]:
+        ep = self._episode
+        px, py = ep.pcb_xy if ep is not None else (0.05, 0.03)
+        return {
+            "wide": CameraSpec(
+                name="wide",
+                lookat=(-0.06, -0.02, 0.20),
+                distance=1.20,
+                elevation_deg=-28.0,
+                azimuth_deg=86.0,
+                fovy_deg=44.0,
+            ),
+            "closeup": CameraSpec(
+                name="closeup",
+                lookat=(px, py, 0.032),
+                distance=0.30,
+                elevation_deg=-36.0,
+                azimuth_deg=68.0,
+                fovy_deg=40.0,
+            ),
+        }
+
+    def reset(self, seed: int) -> SceneSnapshot:
+        """Deterministically construct and settle the Newton simulation for ``seed``."""
+        self._episode = sample_episode_spec(seed, self._cfg)
+        self._model, self._handles = build_corrosion_removal_model(self._episode, self._cfg)
+        self._solver = build_mujoco_solver(self._model, self._cfg.sim)
+
+        self._state_0 = self._model.state()
+        self._state_1 = self._model.state()
+        self._control = self._model.control()
+        wp.copy(self._control.joint_target_q, self._model.joint_q)
+        newton.eval_fk(self._model, self._model.joint_q, self._model.joint_qd, self._state_0)
+
+        pipe = newton.CollisionPipeline(self._model, rigid_contact_max=self._cfg.sim.nconmax)
+        self._contacts = pipe.contacts()
+        self._observables = self._solver.observables(
+            kinds={newton.solvers.SolverBase.ObservableKind.CONTACT_F},
+            contacts=self._contacts,
+        )
+
+        sensing_shapes = [
+            self._handles.zone_shape_label,
+            *self._handles.smd_keepout_labels,
+        ]
+        self._contact_sensor = SensorContact(
+            self._model,
+            sensing_shapes=sensing_shapes,
+            request_contact_attributes=False,
+        )
+        self._sensor_rows = {
+            self._model.shape_label[int(shape_idx)]: row
+            for row, shape_idx in enumerate(self._contact_sensor.sensing_indices)
+        }
+
+        self._finger_bodies = find_arm_finger_bodies(self._model, self._handles.arm.tcp_body_idx)
+        self._grasp_sensor = SensorContact(
+            self._model,
+            sensing_bodies=[self._finger_bodies[0], self._finger_bodies[1]],
+            counterpart_bodies=[self._handles.swab_body_idx],
+            measure_total=False,
+            request_contact_attributes=False,
+        )
+        self._grasp_sense_row = {int(b): r for r, b in enumerate(self._grasp_sensor.sensing_indices)}
+        self._grasp_cp_col = {int(b): c for c, b in enumerate(self._grasp_sensor.counterpart_indices[0])}
+
+        self._cell_residues = [1.0 for _ in self._episode.grid_cell_xys]
+        self._peak_wipe_force_n = 0.0
+        self._peak_smd_force_n = 0.0
+        self._tool_grasped_ever = False
+        self._tool_currently_grasped = False
+        self._unintended_drops = 0
+        self._step_index = 0
+        self._sim_time_s = 0.0
+
+        ready_cmd = make_single_fr3_ready_command(self._cfg.mount)
+        apply_single_fr3_targets(self._control, self._handles.arm, extract_single_arm_command(ready_cmd))
+        for _ in range(12):
+            self._step_physics_substep(track_wipe=False)
+        self._peak_wipe_force_n = 0.0
+        self._peak_smd_force_n = 0.0
+        return self.snapshot()
+
+    def _swab_tip_world_pos(self, bq: np.ndarray) -> np.ndarray:
+        assert self._handles is not None
+        row = bq[self._handles.swab_body_idx]
+        p = row[:3].astype(np.float64)
+        q = row[3:7].astype(np.float64)
+        v = np.array([0.0, 0.0, -0.046], dtype=np.float64)
+        qv = q[:3]
+        qw = float(q[3])
+        t = 2.0 * np.cross(qv, v)
+        return p + v + qw * t + np.cross(qv, t)
+
+    def _step_physics_substep(self, track_wipe: bool) -> None:
+        assert self._solver is not None and self._state_0 is not None and self._state_1 is not None
+        assert self._control is not None and self._contacts is not None and self._handles is not None
+        assert self._contact_sensor is not None and self._episode is not None
+
+        self._state_0.clear_forces()
+        self._solver.step(
+            self._state_0,
+            self._state_1,
+            self._control,
+            self._contacts,
+            self._cfg.sim.sim_dt,
+            observables=self._observables,
+        )
+        self._state_0, self._state_1 = self._state_1, self._state_0
+
+        if not track_wipe:
+            return
+
+        self._contact_sensor.update(self._state_0, self._contacts, observables=self._observables)
+        forces = self._contact_sensor.total_force.numpy()
+        zone_f = float(np.linalg.norm(forces[self._sensor_rows[self._handles.zone_shape_label]]))
+        smd_f = max(
+            float(np.linalg.norm(forces[self._sensor_rows[lbl]]))
+            for lbl in self._handles.smd_keepout_labels
+        )
+        self._peak_smd_force_n = max(self._peak_smd_force_n, smd_f)
+
+        bq = self._state_0.body_q.numpy()
+        tip = self._swab_tip_world_pos(bq)
+        pcb_top = self._cfg.workcell.pcb_top_z
+        if self._tool_grasped_ever and tip[2] <= pcb_top + 0.009 and zone_f >= self._cfg.rubric.min_wipe_force_n:
+            self._peak_wipe_force_n = max(self._peak_wipe_force_n, zone_f)
+            scrub_rate = min(0.14, 0.035 + 0.010 * zone_f)
+            for idx, (cx, cy) in enumerate(self._episode.grid_cell_xys):
+                if math.hypot(tip[0] - cx, tip[1] - cy) <= 0.0165:
+                    self._cell_residues[idx] = max(0.0, self._cell_residues[idx] - scrub_rate)
+
+    def _update_grasp_audit(self, grip_cmd: float) -> None:
+        assert self._grasp_sensor is not None and self._state_0 is not None
+        assert self._contacts is not None and self._handles is not None
+        self._grasp_sensor.update(self._state_0, self._contacts, observables=self._observables)
+        assert self._grasp_sensor.force_matrix is not None
+        net_f = self._grasp_sensor.force_matrix.numpy()
+        r0 = self._grasp_sense_row[self._finger_bodies[0]]
+        r1 = self._grasp_sense_row[self._finger_bodies[1]]
+        col = self._grasp_cp_col[self._handles.swab_body_idx]
+        f0 = float(np.linalg.norm(net_f[r0, col]))
+        f1 = float(np.linalg.norm(net_f[r1, col]))
+        bq = self._state_0.body_q.numpy()
+        dist = float(np.linalg.norm(bq[self._handles.swab_body_idx, :3] - bq[self._handles.arm.tcp_body_idx, :3]))
+        in_grasp = (f0 > 0.05 and f1 > 0.05) or (grip_cmd < 0.015 and dist < 0.025)
+        if in_grasp:
+            self._tool_grasped_ever = True
+            self._tool_currently_grasped = True
+        elif self._tool_currently_grasped:
+            if grip_cmd < 0.018 and dist > 0.050:
+                self._unintended_drops += 1
+                self._tool_currently_grasped = False
+            elif grip_cmd >= 0.020:
+                self._tool_currently_grasped = False
+
+    def step(self, command: ActionCommand) -> SceneSnapshot:
+        """Advance Newton simulation by one control step under ``command``."""
+        if self._state_0 is None or self._episode is None or self._control is None or self._handles is None:
+            raise RuntimeError("Environment must be reset(seed) before calling step()")
+
+        arm_cmd = extract_single_arm_command(command)
+        grip_cmd = apply_single_fr3_targets(self._control, self._handles.arm, arm_cmd)
+
+        for _ in range(self._cfg.sim.substeps):
+            self._step_physics_substep(track_wipe=True)
+
+        self._step_index += 1
+        self._sim_time_s += self._cfg.sim.control_dt
+        self._update_grasp_audit(grip_cmd)
+        return self.snapshot()
+
+    def snapshot(self) -> SceneSnapshot:
+        assert self._state_0 is not None and self._episode is not None and self._handles is not None
+        bq = self._state_0.body_q.numpy()
+        jq = self._state_0.joint_q.numpy()
+        arm = self._handles.arm
+        arm_q = tuple(float(v) for v in jq[arm.q_start : arm.q_start + 7])
+        grip_w = float(0.5 * (jq[arm.q_start + 7] + jq[arm.q_start + 8]))
+        tcp = bq[arm.tcp_body_idx, :3]
+        cleaning = CleaningTelemetry(
+            cell_residues=tuple(self._cell_residues),
+            peak_wipe_force_n=self._peak_wipe_force_n,
+            peak_smd_contact_force_n=self._peak_smd_force_n,
+        )
+        return SceneSnapshot(
+            step_index=self._step_index,
+            sim_time_s=self._sim_time_s,
+            episode=self._episode,
+            arm_q=arm_q,
+            gripper_width=grip_w,
+            tcp_pos=(float(tcp[0]), float(tcp[1]), float(tcp[2])),
+            swab_pose=body_pose_from_state(bq, self._handles.swab_body_idx),
+            debris_pose=body_pose_from_state(bq, self._handles.debris_body_idx),
+            tool_grasped_ever=self._tool_grasped_ever,
+            unintended_drops=self._unintended_drops,
+            cleaning=cleaning,
+        )
+
+    def evaluate_rubric(self) -> RubricReport:
+        return evaluate_rubric(self.snapshot(), self.episode, self._cfg.rubric)
