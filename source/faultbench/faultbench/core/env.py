@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any, Protocol
 
-from faultbench.core.types import DualArmCommand, RubricReport
+from faultbench.core.types import ActionCommand, RubricReport
 from faultbench.core.video import CameraSpec, DEFAULT_CAMERAS
 
 
@@ -25,7 +25,7 @@ class PolicyProtocol(Protocol):
 
     def reset(self, env: NewtonTaskEnv) -> None: ...
 
-    def act(self, snapshot: Any) -> DualArmCommand: ...
+    def act(self, snapshot: Any) -> ActionCommand: ...
 
     @property
     def is_done(self) -> bool: ...
@@ -44,7 +44,7 @@ class NewtonTaskEnv(ABC):
         """Deterministically reset simulation state for the given seed and return a snapshot."""
 
     @abstractmethod
-    def step(self, command: DualArmCommand) -> Any:
+    def step(self, command: ActionCommand) -> Any:
         """Advance Newton physics by one control step under the given command."""
 
     @abstractmethod

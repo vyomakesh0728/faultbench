@@ -26,12 +26,13 @@ from faultbench.core.replay import replay_trace, run_rollout
 
 @dataclass(frozen=True)
 class VerificationConfig:
-    """Task-agnostic verification gate configuration."""
+    """Task-agnostic verification gate configuration (fail-closed physics telemetry by default)."""
 
     seeds: tuple[int, ...] = (0, 7, 19, 42)
     max_steps: int = 900
     min_prop_z_m: float = -0.002
     forbid_newton_warnings: bool = True
+    require_physics_telemetry: bool = True
     replay_seed_count: int = 1
     expected_coverage: dict[str, int] = field(default_factory=dict)
     expected_failures: dict[str, str] = field(default_factory=dict)
@@ -48,6 +49,8 @@ class SeedVerificationReport:
     score: float
     steps_executed: int
     state_digest: str
+    telemetry_ok: bool
+    telemetry_error: str | None
     finite_ok: bool
     tunnel_ok: bool
     min_prop_z_m: float | None
@@ -66,6 +69,8 @@ class SeedVerificationReport:
             "score": round(float(self.score), 4),
             "steps_executed": self.steps_executed,
             "state_digest": self.state_digest,
+            "telemetry_ok": self.telemetry_ok,
+            "telemetry_error": self.telemetry_error,
             "finite_ok": self.finite_ok,
             "tunnel_ok": self.tunnel_ok,
             "min_prop_z_m": None if self.min_prop_z_m is None else round(float(self.min_prop_z_m), 5),
@@ -120,15 +125,25 @@ class TaskVerificationReport:
         }
 
 
-def _inspect_newton_health(env: NewtonTaskEnv) -> tuple[bool, float | None]:
-    """Check finite state buffers and minimum dynamic-prop Z from ``env.render_source()``."""
+def _inspect_newton_health(env: NewtonTaskEnv) -> tuple[bool, float | None, bool, str | None]:
+    """Check finite state buffers, prop Z, and mandatory physics telemetry (fail-closed)."""
     try:
         _model, state = env.render_source()
     except NotImplementedError:
-        return True, None
+        return False, None, False, "render_source() not implemented"
 
-    finite_ok = True
-    for attr in ("body_q", "body_qd", "joint_q", "joint_qd"):
+    if state is None:
+        return False, None, False, "render_source() returned None state"
+
+    bq_buf = getattr(state, "body_q", None)
+    if bq_buf is None:
+        return False, None, False, "state.body_q missing"
+    bq = bq_buf.numpy() if hasattr(bq_buf, "numpy") else np.asarray(bq_buf)
+    if bq.size == 0:
+        return False, None, False, "state.body_q empty"
+
+    finite_ok = bool(np.all(np.isfinite(bq)))
+    for attr in ("body_qd", "joint_q", "joint_qd"):
         buf = getattr(state, attr, None)
         if buf is not None:
             arr = buf.numpy() if hasattr(buf, "numpy") else np.asarray(buf)
@@ -136,11 +151,11 @@ def _inspect_newton_health(env: NewtonTaskEnv) -> tuple[bool, float | None]:
                 finite_ok = False
 
     prop_indices = env.dynamic_prop_body_indices()
-    min_z: float | None = None
-    if prop_indices and getattr(state, "body_q", None) is not None:
-        bq = state.body_q.numpy() if hasattr(state.body_q, "numpy") else np.asarray(state.body_q)
-        min_z = float(np.min(bq[list(prop_indices), 2]))
-    return finite_ok, min_z
+    if not prop_indices:
+        return finite_ok, None, False, "dynamic_prop_body_indices() returned empty tuple"
+
+    min_z = float(np.min(bq[list(prop_indices), 2]))
+    return finite_ok, min_z, True, None
 
 
 def _check_metric_bounds(
@@ -174,12 +189,18 @@ def verify_task(
     for idx, seed in enumerate(cfg.seeds):
         policy = policy_factory(nominal_policy_name)
         finite_ep = True
+        telemetry_ep = True
+        telemetry_err: str | None = None
         min_z_ep: float | None = None
 
         def _monitor(e: NewtonTaskEnv, _snap: Any) -> None:
-            nonlocal finite_ep, min_z_ep
-            ok_fin, mz = _inspect_newton_health(e)
+            nonlocal finite_ep, telemetry_ep, telemetry_err, min_z_ep
+            ok_fin, mz, ok_tel, err_tel = _inspect_newton_health(e)
             finite_ep = finite_ep and ok_fin
+            if not ok_tel:
+                telemetry_ep = False
+                if telemetry_err is None:
+                    telemetry_err = err_tel
             if mz is not None and (min_z_ep is None or mz < min_z_ep):
                 min_z_ep = mz
 
@@ -205,7 +226,10 @@ def verify_task(
             coverage_sets.setdefault(k, set()).add(v)
         metrics = env.verification_metrics(snap)
         metric_violations = _check_metric_bounds(metrics, cfg.metric_bounds)
-        tunnel_ok = (min_z_ep is None) or (min_z_ep >= cfg.min_prop_z_m)
+        telemetry_gate_ok = telemetry_ep if cfg.require_physics_telemetry else True
+        tunnel_ok = (min_z_ep is not None and min_z_ep >= cfg.min_prop_z_m) if cfg.require_physics_telemetry else (
+            min_z_ep is None or min_z_ep >= cfg.min_prop_z_m
+        )
 
         replay_exact: bool | None = None
         if trace is not None:
@@ -214,6 +238,7 @@ def verify_task(
         warn_ok = (not cfg.forbid_newton_warnings) or (warn_count == 0)
         seed_passed = (
             res.rubric.passed
+            and telemetry_gate_ok
             and finite_ep
             and tunnel_ok
             and warn_ok
@@ -228,6 +253,8 @@ def verify_task(
                 score=res.rubric.score,
                 steps_executed=res.steps_executed,
                 state_digest=res.state_digest,
+                telemetry_ok=telemetry_ep,
+                telemetry_error=telemetry_err,
                 finite_ok=finite_ep,
                 tunnel_ok=tunnel_ok,
                 min_prop_z_m=min_z_ep,
@@ -294,7 +321,7 @@ def format_verification_report(report: TaskVerificationReport) -> str:
         if not r.passed:
             lines.append(
                 f"         fails={list(r.failure_reasons)} metric_violations={list(r.metric_violations)} "
-                f"finite={r.finite_ok} tunnel_ok={r.tunnel_ok}"
+                f"telemetry_ok={r.telemetry_ok}({r.telemetry_error}) finite={r.finite_ok} tunnel_ok={r.tunnel_ok}"
             )
 
     if report.coverage_observed:

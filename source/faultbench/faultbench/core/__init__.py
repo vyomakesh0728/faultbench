@@ -10,13 +10,17 @@ from faultbench.core.replay import (
 )
 from faultbench.core.seeding import SeededRNG
 from faultbench.core.types import (
+    ActionCommand,
+    ArmCommand,
     DualArmCommand,
+    RobotCommand,
     RolloutResult,
     RubricCriterion,
     RubricReport,
     TaskMeta,
     TaskPriority,
     TaskStatus,
+    command_from_dict,
 )
 from faultbench.core.verify import (
     FailureVerificationReport,
@@ -34,6 +38,8 @@ from faultbench.core.video import (
 )
 
 __all__ = [
+    "ActionCommand",
+    "ArmCommand",
     "CameraSpec",
     "DualArmCommand",
     "FailureVerificationReport",
@@ -41,6 +47,7 @@ __all__ = [
     "NewtonVideoRecorder",
     "ReplayFrame",
     "ReplayTrace",
+    "RobotCommand",
     "RolloutResult",
     "RubricCriterion",
     "RubricReport",
@@ -53,6 +60,7 @@ __all__ = [
     "VerificationConfig",
     "VideoConfig",
     "VideoMetadata",
+    "command_from_dict",
     "compute_trace_digest",
     "format_verification_report",
     "replay_trace",

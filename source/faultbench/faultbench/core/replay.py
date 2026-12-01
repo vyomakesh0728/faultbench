@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from faultbench.core.env import NewtonTaskEnv, PolicyProtocol
-from faultbench.core.types import DualArmCommand, RolloutResult
+from faultbench.core.types import ActionCommand, RolloutResult, command_from_dict
 
 
 @dataclass(frozen=True)
@@ -17,7 +17,7 @@ class ReplayFrame:
     """Recorded command and canonical state digest for one control step."""
 
     step_index: int
-    command: DualArmCommand
+    command: ActionCommand
     state_digest: str
 
     def to_dict(self) -> dict[str, Any]:
@@ -31,7 +31,7 @@ class ReplayFrame:
     def from_dict(cls, data: dict[str, Any]) -> ReplayFrame:
         return cls(
             step_index=int(data["step_index"]),
-            command=DualArmCommand.from_dict(data["command"]),
+            command=command_from_dict(data["command"]),
             state_digest=str(data["state_digest"]),
         )
 
