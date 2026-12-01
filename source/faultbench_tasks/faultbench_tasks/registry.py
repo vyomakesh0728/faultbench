@@ -1,13 +1,16 @@
 """Registry of all 20 tasks from the FaultBench candidate task specification.
 
-Only ``gpu_thermal/vram_thermal_pad_replacement`` (P1) is implemented in this milestone.
-The remaining 19 tasks are registered as ``TaskStatus.PLANNED`` metadata entries so the
-inventory stays auditable without implementing premature stubs.
+All 20 tasks across all 6 domains are implemented and registered with
+``TaskStatus.IMPLEMENTED``, exposed through unified ``make_task`` and
+``make_task_policy`` factories.
 """
 
 from __future__ import annotations
 
-from faultbench.core.env import NewtonTaskEnv
+import importlib
+from typing import Any
+
+from faultbench.core.env import NewtonTaskEnv, PolicyProtocol
 from faultbench.core.types import TaskMeta, TaskPriority, TaskStatus
 
 TASK_SPECS: tuple[TaskMeta, ...] = (
@@ -24,7 +27,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="No full match found; HIM cleaning is a related primitive",
         priority=TaskPriority.P2,
         robot_config="Single-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=2,
@@ -52,7 +55,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="No full match found; generic contact manipulation",
         priority=TaskPriority.P3,
         robot_config="Single-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     # PCB and electronics repair (5)
     TaskMeta(
@@ -67,7 +70,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="Partial: KubeEdge CPU socket assembly; not pin repair",
         priority=TaskPriority.P3,
         robot_config="Single-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=5,
@@ -81,7 +84,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="Partial: Max repair-cell PCB handling; not solder rework",
         priority=TaskPriority.P3,
         robot_config="Single-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=6,
@@ -95,7 +98,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="Partial: HIM fiber cleaning; different surface and objective",
         priority=TaskPriority.P2,
         robot_config="Single-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=7,
@@ -109,7 +112,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="No full match found; PCB repair-cell adjacency",
         priority=TaskPriority.P3,
         robot_config="Single-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=8,
@@ -123,7 +126,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="No full match found in screened benches",
         priority=TaskPriority.P1,
         robot_config="Single-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     # Mechanical repair and maintenance (4)
     TaskMeta(
@@ -138,7 +141,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="Partial: Max repair cell damaged fastener removal; substantial overlap",
         priority=TaskPriority.P3,
         robot_config="Single-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=10,
@@ -152,7 +155,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="Partial: NIST fastener assembly; not thread restoration",
         priority=TaskPriority.P3,
         robot_config="Single-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=11,
@@ -166,7 +169,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="Partial: Skild/Newton rack assembly; not jam recovery",
         priority=TaskPriority.P1,
         robot_config="UR10e / higher payload if needed",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=12,
@@ -180,7 +183,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="Partial: NIST small-part assembly; not bearing repair",
         priority=TaskPriority.P2,
         robot_config="Dual-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     # Liquid cooling systems (3)
     TaskMeta(
@@ -195,7 +198,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="Partial: WireCraft/IDB compliant manipulation; not sealing",
         priority=TaskPriority.P2,
         robot_config="Dual-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=14,
@@ -209,7 +212,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="No full match found; fluid model required",
         priority=TaskPriority.P3,
         robot_config="Dual-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=15,
@@ -223,7 +226,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="No full match found; related to second doc VR2",
         priority=TaskPriority.P1,
         robot_config="Single-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     # Networking and connectivity (3)
     TaskMeta(
@@ -238,7 +241,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="Partial: WireCraft/IDB/HIM connector handling; not latch repair",
         priority=TaskPriority.P2,
         robot_config="Single-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=17,
@@ -252,7 +255,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="Partial: WireCraft/IDB cable handling; not retermination",
         priority=TaskPriority.P2,
         robot_config="Dual-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=18,
@@ -266,7 +269,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="Partial: HIM fiber cleaning/connection; inspect exact task list",
         priority=TaskPriority.P2,
         robot_config="Single-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     # Fault diagnosis and recovery (2)
     TaskMeta(
@@ -281,7 +284,7 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="No full match found; Max condition-based repair is adjacent",
         priority=TaskPriority.P1,
         robot_config="Dual-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
     TaskMeta(
         index=20,
@@ -295,11 +298,115 @@ TASK_SPECS: tuple[TaskMeta, ...] = (
         benchmark_overlap="Partial: Max condition-based repair; server-specific goal distinct",
         priority=TaskPriority.P3,
         robot_config="Dual-arm FR3",
-        status=TaskStatus.PLANNED,
+        status=TaskStatus.IMPLEMENTED,
     ),
 )
 
 TASK_REGISTRY: dict[str, TaskMeta] = {spec.task_id: spec for spec in TASK_SPECS}
+
+# Lazy entrypoint table: task_id -> (module_path, env_class_name, failure_mode_class_name)
+_TASK_ENTRYPOINTS: dict[str, tuple[str, str, str]] = {
+    "gpu_thermal/thermal_paste_replacement": (
+        "faultbench_tasks.gpu_thermal.thermal_paste_replacement",
+        "ThermalPasteReplacementEnv",
+        "FailureMode",
+    ),
+    "gpu_thermal/vram_thermal_pad_replacement": (
+        "faultbench_tasks.gpu_thermal.vram_thermal_pad_replacement",
+        "VramThermalPadReplacementEnv",
+        "FailureMode",
+    ),
+    "gpu_thermal/heatsink_fin_straightening": (
+        "faultbench_tasks.gpu_thermal.heatsink_fin_straightening",
+        "HeatsinkFinStraighteningEnv",
+        "FailureMode",
+    ),
+    "pcb_repair/bent_cpu_socket_pin_restoration": (
+        "faultbench_tasks.pcb_repair.bent_cpu_socket_pin_restoration",
+        "BentCpuSocketPinRestorationEnv",
+        "FailureMode",
+    ),
+    "pcb_repair/capacitor_replacement_microsoldering": (
+        "faultbench_tasks.pcb_repair.capacitor_replacement_microsoldering",
+        "CapacitorReplacementMicrosolderingEnv",
+        "FailureMode",
+    ),
+    "pcb_repair/pcb_contamination_corrosion_removal": (
+        "faultbench_tasks.pcb_repair.pcb_contamination_corrosion_removal",
+        "PcbContaminationCorrosionRemovalEnv",
+        "FailureMode",
+    ),
+    "pcb_repair/motherboard_trace_damage_repair": (
+        "faultbench_tasks.pcb_repair.motherboard_trace_damage_repair",
+        "MotherboardTraceDamageRepairEnv",
+        "FailureMode",
+    ),
+    "pcb_repair/gpu_pcb_warpage_inspection": (
+        "faultbench_tasks.pcb_repair.gpu_pcb_warpage_inspection",
+        "GpuPcbWarpageInspectionEnv",
+        "FailureMode",
+    ),
+    "mechanical_repair/stripped_screw_extraction": (
+        "faultbench_tasks.mechanical_repair.stripped_screw_extraction",
+        "StrippedScrewExtractionEnv",
+        "FailureMode",
+    ),
+    "mechanical_repair/damaged_screw_thread_restoration": (
+        "faultbench_tasks.mechanical_repair.damaged_screw_thread_restoration",
+        "DamagedScrewThreadRestorationEnv",
+        "FailureMode",
+    ),
+    "mechanical_repair/jammed_server_rail_recovery": (
+        "faultbench_tasks.mechanical_repair.jammed_server_rail_recovery",
+        "JammedServerRailRecoveryEnv",
+        "FailureMode",
+    ),
+    "mechanical_repair/server_fan_bearing_replacement": (
+        "faultbench_tasks.mechanical_repair.server_fan_bearing_replacement",
+        "ServerFanBearingReplacementEnv",
+        "FailureMode",
+    ),
+    "liquid_cooling/coolant_oring_seal_replacement": (
+        "faultbench_tasks.liquid_cooling.coolant_oring_seal_replacement",
+        "CoolantOringSealReplacementEnv",
+        "FailureMode",
+    ),
+    "liquid_cooling/cold_plate_unclogging": (
+        "faultbench_tasks.liquid_cooling.cold_plate_unclogging",
+        "ColdPlateUncloggingEnv",
+        "FailureMode",
+    ),
+    "liquid_cooling/coolant_leak_detection_isolation": (
+        "faultbench_tasks.liquid_cooling.coolant_leak_detection_isolation",
+        "CoolantLeakDetectionIsolationEnv",
+        "FailureMode",
+    ),
+    "networking/damaged_connector_latch_repair": (
+        "faultbench_tasks.networking.damaged_connector_latch_repair",
+        "DamagedConnectorLatchRepairEnv",
+        "FailureMode",
+    ),
+    "networking/damaged_cable_retermination_crimping": (
+        "faultbench_tasks.networking.damaged_cable_retermination_crimping",
+        "DamagedCableReterminationCrimpingEnv",
+        "FailureMode",
+    ),
+    "networking/optical_fiber_inspection_scratch_detection": (
+        "faultbench_tasks.networking.optical_fiber_inspection_scratch_detection",
+        "OpticalFiberInspectionEnv",
+        "FailureMode",
+    ),
+    "fault_diagnosis/electrical_fault_diagnosis_multimeter": (
+        "faultbench_tasks.fault_diagnosis.electrical_fault_diagnosis_multimeter",
+        "ElectricalFaultDiagnosisEnv",
+        "FailureMode",
+    ),
+    "fault_diagnosis/multi_fault_server_diagnosis_restoration": (
+        "faultbench_tasks.fault_diagnosis.multi_fault_server_diagnosis_restoration",
+        "MultiFaultServerRestorationEnv",
+        "FailureMode",
+    ),
+}
 
 
 def list_tasks(status: TaskStatus | None = None) -> tuple[TaskMeta, ...]:
@@ -316,18 +423,40 @@ def get_task_meta(task_id: str) -> TaskMeta:
     return TASK_REGISTRY[task_id]
 
 
-def make_env(task_id: str, **kwargs) -> NewtonTaskEnv:
-    """Instantiate an implemented FaultBench task environment."""
+def _load_task_module(task_id: str) -> tuple[Any, str, str]:
     meta = get_task_meta(task_id)
     if meta.status != TaskStatus.IMPLEMENTED:
         raise NotImplementedError(
-            f"Task {task_id!r} is registered as '{meta.status.value}' and is intentionally "
-            "unimplemented until the first benchmark environment is validated."
+            f"Task {task_id!r} is registered as '{meta.status.value}' and is not implemented."
         )
-    if task_id == "gpu_thermal/vram_thermal_pad_replacement":
-        from faultbench_tasks.gpu_thermal.vram_thermal_pad_replacement import (
-            VramThermalPadReplacementEnv,
-        )
+    if task_id not in _TASK_ENTRYPOINTS:
+        raise NotImplementedError(f"No factory registered for implemented task {task_id!r}")
+    mod_path, env_cls_name, fm_cls_name = _TASK_ENTRYPOINTS[task_id]
+    mod = importlib.import_module(mod_path)
+    return mod, env_cls_name, fm_cls_name
 
-        return VramThermalPadReplacementEnv(**kwargs)
-    raise NotImplementedError(f"No factory registered for implemented task {task_id!r}")
+
+def make_task(task_id: str, **kwargs: Any) -> NewtonTaskEnv:
+    """Instantiate any implemented FaultBench task environment by ``task_id``."""
+    mod, env_cls_name, _ = _load_task_module(task_id)
+    env_cls = getattr(mod, env_cls_name)
+    return env_cls(**kwargs)
+
+
+def make_env(task_id: str, **kwargs: Any) -> NewtonTaskEnv:
+    """Alias for :func:`make_task` retained for backwards compatibility."""
+    return make_task(task_id, **kwargs)
+
+
+def list_task_policies(task_id: str) -> tuple[str, ...]:
+    """Return the valid policy / failure-mode names supported by ``task_id``."""
+    mod, _, fm_cls_name = _load_task_module(task_id)
+    fm_cls = getattr(mod, fm_cls_name)
+    return tuple(mode.value for mode in fm_cls)
+
+
+def make_task_policy(task_id: str, policy_name: str = "oracle", **kwargs: Any) -> PolicyProtocol:
+    """Instantiate a scripted oracle or failure-mode policy for ``task_id``."""
+    mod, _, _ = _load_task_module(task_id)
+    factory = getattr(mod, "make_policy")
+    return factory(policy_name, **kwargs)

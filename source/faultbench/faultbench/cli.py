@@ -16,14 +16,25 @@ from faultbench.core.video import (
     parse_video_size,
     parse_view_list,
 )
-from faultbench.sim.dual_fr3 import FR3Kinematics
 from faultbench_assets.catalog import build_all_assets
-from faultbench_tasks.gpu_thermal.vram_thermal_pad_replacement import (
-    FailureMode,
-    VramThermalPadReplacementEnv,
-    make_policy,
+from faultbench_tasks.registry import (
+    TASK_REGISTRY,
+    list_task_policies,
+    list_tasks,
+    make_task,
+    make_task_policy,
 )
-from faultbench_tasks.registry import list_tasks
+
+DEFAULT_TASK_ID = "gpu_thermal/vram_thermal_pad_replacement"
+
+# Explicit expected failure criterion mappings for the reference VRAM task.
+_VRAM_EXPECTED_FAILURES: dict[str, str] = {
+    "fail_wrong_thickness": "thickness_match",
+    "fail_unpeeled_film": "film_peeled",
+    "fail_misaligned": "coverage",
+    "fail_unremoved_pad": "damaged_pad_removed",
+    "fail_die_collision": "no_die_damage",
+}
 
 
 def main_list(argv: list[str] | None = None) -> int:
@@ -56,17 +67,21 @@ def main_replay(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--task",
-        default="gpu_thermal/vram_thermal_pad_replacement",
-        help="Registered FaultBench task ID.",
+        default=DEFAULT_TASK_ID,
+        help="Registered FaultBench task ID (all 20 tasks supported).",
     )
     parser.add_argument("--seed", type=int, default=42, help="Deterministic reset seed.")
     parser.add_argument(
         "--policy",
-        choices=[m.value for m in FailureMode],
-        default=FailureMode.NONE.value,
-        help="Scripted oracle or physics failure-mode controller.",
+        default="oracle",
+        help="Scripted oracle or task-specific physics failure-mode controller (default: oracle).",
     )
-    parser.add_argument("--max-steps", type=int, default=900, help="Maximum control steps.")
+    parser.add_argument(
+        "--max-steps",
+        type=int,
+        default=None,
+        help="Maximum control steps (default: task cfg.max_episode_steps or 900).",
+    )
     parser.add_argument(
         "--save-trace",
         type=Path,
@@ -112,8 +127,18 @@ def main_replay(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON output.")
     args = parser.parse_args(argv)
 
-    if args.task != "gpu_thermal/vram_thermal_pad_replacement":
-        print(f"Error: task {args.task!r} is not implemented yet.", file=sys.stderr)
+    if args.task not in TASK_REGISTRY:
+        available = ", ".join(sorted(TASK_REGISTRY))
+        print(f"Error: unknown task {args.task!r}. Available tasks: {available}", file=sys.stderr)
+        return 2
+
+    valid_policies = list_task_policies(args.task)
+    if args.from_trace is None and args.policy not in valid_policies:
+        print(
+            f"Error: invalid policy {args.policy!r} for task {args.task!r}. "
+            f"Valid policies: {', '.join(valid_policies)}",
+            file=sys.stderr,
+        )
         return 2
 
     recorder: NewtonVideoRecorder | None = None
@@ -131,7 +156,7 @@ def main_replay(argv: list[str] | None = None) -> int:
             )
         )
 
-    env = VramThermalPadReplacementEnv()
+    env = make_task(args.task)
     on_step = recorder.capture if recorder is not None else None
     video_meta: VideoMetadata | None = None
 
@@ -163,14 +188,17 @@ def main_replay(argv: list[str] | None = None) -> int:
                 )
         return 0 if exact_match else 1
 
-    kin = FR3Kinematics(env.cfg.robot)
-    policy = make_policy(args.policy, kinematics=kin)
+    max_steps = args.max_steps
+    if max_steps is None:
+        max_steps = int(getattr(getattr(env, "cfg", None), "max_episode_steps", 900))
+
+    policy = make_task_policy(args.task, args.policy)
     try:
         result, trace = run_rollout(
             env,
             policy,
             seed=args.seed,
-            max_steps=args.max_steps,
+            max_steps=max_steps,
             record_trace=args.save_trace is not None,
             on_step=on_step,
         )
@@ -205,7 +233,12 @@ def main_replay(argv: list[str] | None = None) -> int:
 
 def main_validate(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Validate VRAM thermal pad replacement across seeds, failure modes, and replay determinism."
+        description="Validate any FaultBench task across seeds, failure modes, and replay determinism."
+    )
+    parser.add_argument(
+        "--task",
+        default=DEFAULT_TASK_ID,
+        help="Registered FaultBench task ID (all 20 tasks supported).",
     )
     parser.add_argument(
         "--seeds",
@@ -217,14 +250,25 @@ def main_validate(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="Emit full validation report as JSON.")
     args = parser.parse_args(argv)
 
-    env = VramThermalPadReplacementEnv()
-    kin = FR3Kinematics(env.cfg.robot)
+    if args.task not in TASK_REGISTRY:
+        available = ", ".join(sorted(TASK_REGISTRY))
+        print(f"Error: unknown task {args.task!r}. Available tasks: {available}", file=sys.stderr)
+        return 2
+
+    env = make_task(args.task)
+    max_steps = int(getattr(getattr(env, "cfg", None), "max_episode_steps", 900))
 
     oracle_reports = []
     all_ok = True
     for seed in args.seeds:
-        policy = make_policy(FailureMode.NONE.value, kinematics=kin)
-        res, trace = run_rollout(env, policy, seed=seed, max_steps=env.cfg.max_episode_steps, record_trace=(seed == args.seeds[0]))
+        policy = make_task_policy(args.task, "oracle")
+        res, trace = run_rollout(
+            env,
+            policy,
+            seed=seed,
+            max_steps=max_steps,
+            record_trace=(seed == args.seeds[0]),
+        )
         entry = res.to_dict()
         if trace is not None:
             replay_res, exact = replay_trace(env, trace)
@@ -236,18 +280,20 @@ def main_validate(argv: list[str] | None = None) -> int:
             all_ok = False
         oracle_reports.append(entry)
 
-    expected_failures: dict[FailureMode, str] = {
-        FailureMode.WRONG_THICKNESS: "thickness_match",
-        FailureMode.UNPEELED_FILM: "film_peeled",
-        FailureMode.MISALIGNED: "coverage",
-        FailureMode.UNREMOVED_PAD: "damaged_pad_removed",
-        FailureMode.DIE_COLLISION: "no_die_damage",
-    }
+    failure_policies = [p for p in list_task_policies(args.task) if p != "oracle"]
     failure_reports = []
-    for mode, expected_reason in expected_failures.items():
-        pol = make_policy(mode.value, kinematics=kin)
-        res, _ = run_rollout(env, pol, seed=args.seeds[0], max_steps=env.cfg.max_episode_steps)
-        caught = (not res.rubric.passed) and (expected_reason in res.rubric.failure_reasons)
+    for mode_name in failure_policies:
+        pol = make_task_policy(args.task, mode_name)
+        res, _ = run_rollout(env, pol, seed=args.seeds[0], max_steps=max_steps)
+        expected_reason = (
+            _VRAM_EXPECTED_FAILURES.get(mode_name)
+            if args.task == DEFAULT_TASK_ID
+            else None
+        )
+        if expected_reason is not None:
+            caught = (not res.rubric.passed) and (expected_reason in res.rubric.failure_reasons)
+        else:
+            caught = not res.rubric.passed
         if not caught:
             all_ok = False
         failure_reports.append(
