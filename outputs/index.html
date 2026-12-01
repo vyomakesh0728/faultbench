@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>FaultBench — 20-Task Video Gallery</title>
+  <meta name="description" content="FaultBench 20-task AI infrastructure robotics repair benchmark video gallery (Newton + OpenUSD)." />
   <style>
     :root {
       --bg: #ffffff;
@@ -30,12 +31,7 @@
     }
     h1 { margin: 0 0 0.4rem; font-size: 1.75rem; }
     .subtitle { margin: 0; color: var(--muted); font-size: 0.95rem; }
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 1.1rem;
-    }
+    .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.1rem; }
     .filters button {
       background: var(--badge);
       color: var(--text);
@@ -59,9 +55,7 @@
       grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
       gap: 1.25rem;
     }
-    @media (max-width: 540px) {
-      main { grid-template-columns: 1fr; }
-    }
+    @media (max-width: 540px) { main { grid-template-columns: 1fr; } }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -94,12 +88,7 @@
       color: var(--muted);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
-    video {
-      width: 100%;
-      background: #000;
-      display: block;
-      aspect-ratio: 1282 / 480;
-    }
+    video { width: 100%; background: #000; display: block; aspect-ratio: 1282 / 480; }
     .card-foot {
       padding: 0.55rem 1rem;
       display: flex;
@@ -126,53 +115,249 @@
       <button data-domain="fault_diagnosis">Fault Diagnosis (2)</button>
     </div>
   </header>
-
-  <main id="gallery"></main>
-
+  <main id="gallery">
+    <article class="card" data-domain="gpu_thermal">
+      <div class="card-head">
+        <h2 class="card-title">#1 Thermal Paste Replacement</h2>
+        <span class="badge">Single-arm FR3</span>
+      </div>
+      <div class="meta">gpu_thermal/thermal_paste_replacement</div>
+      <video controls playsinline preload="metadata" src="./thermal_paste_replacement_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./thermal_paste_replacement_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="gpu_thermal">
+      <div class="card-head">
+        <h2 class="card-title">#2 VRAM Thermal Pad Replacement</h2>
+        <span class="badge">Dual-arm FR3</span>
+      </div>
+      <div class="meta">gpu_thermal/vram_thermal_pad_replacement</div>
+      <video controls playsinline preload="metadata" src="./vram_pad_demo_seed42.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./vram_pad_demo_seed42.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="gpu_thermal">
+      <div class="card-head">
+        <h2 class="card-title">#3 Heatsink Fin Straightening</h2>
+        <span class="badge">Single-arm FR3</span>
+      </div>
+      <div class="meta">gpu_thermal/heatsink_fin_straightening</div>
+      <video controls playsinline preload="metadata" src="./heatsink_fin_straightening_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./heatsink_fin_straightening_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="pcb_repair">
+      <div class="card-head">
+        <h2 class="card-title">#4 Bent CPU Socket Pin Restoration</h2>
+        <span class="badge">Single-arm FR3</span>
+      </div>
+      <div class="meta">pcb_repair/bent_cpu_socket_pin_restoration</div>
+      <video controls playsinline preload="metadata" src="./bent_cpu_socket_pin_restoration_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./bent_cpu_socket_pin_restoration_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="pcb_repair">
+      <div class="card-head">
+        <h2 class="card-title">#5 Capacitor Replacement &amp; Microsoldering</h2>
+        <span class="badge">Single-arm FR3</span>
+      </div>
+      <div class="meta">pcb_repair/capacitor_replacement_microsoldering</div>
+      <video controls playsinline preload="metadata" src="./capacitor_replacement_microsoldering_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./capacitor_replacement_microsoldering_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="pcb_repair">
+      <div class="card-head">
+        <h2 class="card-title">#6 PCB Contamination &amp; Corrosion Removal</h2>
+        <span class="badge">Single-arm FR3</span>
+      </div>
+      <div class="meta">pcb_repair/pcb_contamination_corrosion_removal</div>
+      <video controls playsinline preload="metadata" src="./pcb_contamination_corrosion_removal_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./pcb_contamination_corrosion_removal_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="pcb_repair">
+      <div class="card-head">
+        <h2 class="card-title">#7 Motherboard Trace Damage Repair</h2>
+        <span class="badge">Single-arm FR3</span>
+      </div>
+      <div class="meta">pcb_repair/motherboard_trace_damage_repair</div>
+      <video controls playsinline preload="metadata" src="./motherboard_trace_damage_repair_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./motherboard_trace_damage_repair_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="pcb_repair">
+      <div class="card-head">
+        <h2 class="card-title">#8 GPU PCB Warpage Inspection</h2>
+        <span class="badge">Single-arm FR3</span>
+      </div>
+      <div class="meta">pcb_repair/gpu_pcb_warpage_inspection</div>
+      <video controls playsinline preload="metadata" src="./gpu_pcb_warpage_inspection_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./gpu_pcb_warpage_inspection_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="mechanical_repair">
+      <div class="card-head">
+        <h2 class="card-title">#9 Stripped Screw Extraction</h2>
+        <span class="badge">Single-arm FR3</span>
+      </div>
+      <div class="meta">mechanical_repair/stripped_screw_extraction</div>
+      <video controls playsinline preload="metadata" src="./stripped_screw_extraction_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./stripped_screw_extraction_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="mechanical_repair">
+      <div class="card-head">
+        <h2 class="card-title">#10 Damaged Screw Thread Restoration</h2>
+        <span class="badge">Single-arm FR3</span>
+      </div>
+      <div class="meta">mechanical_repair/damaged_screw_thread_restoration</div>
+      <video controls playsinline preload="metadata" src="./damaged_screw_thread_restoration_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./damaged_screw_thread_restoration_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="mechanical_repair">
+      <div class="card-head">
+        <h2 class="card-title">#11 Jammed Server Rail Recovery</h2>
+        <span class="badge">Single-arm UR10e</span>
+      </div>
+      <div class="meta">mechanical_repair/jammed_server_rail_recovery</div>
+      <video controls playsinline preload="metadata" src="./jammed_server_rail_recovery_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./jammed_server_rail_recovery_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="mechanical_repair">
+      <div class="card-head">
+        <h2 class="card-title">#12 Server Fan Bearing Replacement</h2>
+        <span class="badge">Dual-arm FR3</span>
+      </div>
+      <div class="meta">mechanical_repair/server_fan_bearing_replacement</div>
+      <video controls playsinline preload="metadata" src="./server_fan_bearing_replacement_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./server_fan_bearing_replacement_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="liquid_cooling">
+      <div class="card-head">
+        <h2 class="card-title">#13 Coolant O-Ring Seal Replacement</h2>
+        <span class="badge">Dual-arm FR3</span>
+      </div>
+      <div class="meta">liquid_cooling/coolant_oring_seal_replacement</div>
+      <video controls playsinline preload="metadata" src="./coolant_oring_seal_replacement_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./coolant_oring_seal_replacement_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="liquid_cooling">
+      <div class="card-head">
+        <h2 class="card-title">#14 Cold Plate Unclogging</h2>
+        <span class="badge">Dual-arm FR3</span>
+      </div>
+      <div class="meta">liquid_cooling/cold_plate_unclogging</div>
+      <video controls playsinline preload="metadata" src="./cold_plate_unclogging_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./cold_plate_unclogging_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="liquid_cooling">
+      <div class="card-head">
+        <h2 class="card-title">#15 Coolant Leak Detection &amp; Isolation</h2>
+        <span class="badge">Single-arm FR3</span>
+      </div>
+      <div class="meta">liquid_cooling/coolant_leak_detection_isolation</div>
+      <video controls playsinline preload="metadata" src="./coolant_leak_detection_isolation_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./coolant_leak_detection_isolation_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="networking">
+      <div class="card-head">
+        <h2 class="card-title">#16 Damaged Connector Latch Repair</h2>
+        <span class="badge">Single-arm FR3</span>
+      </div>
+      <div class="meta">networking/damaged_connector_latch_repair</div>
+      <video controls playsinline preload="metadata" src="./damaged_connector_latch_repair_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./damaged_connector_latch_repair_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="networking">
+      <div class="card-head">
+        <h2 class="card-title">#17 Damaged Cable Retermination &amp; Crimping</h2>
+        <span class="badge">Dual-arm FR3</span>
+      </div>
+      <div class="meta">networking/damaged_cable_retermination_crimping</div>
+      <video controls playsinline preload="metadata" src="./damaged_cable_retermination_crimping_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./damaged_cable_retermination_crimping_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="networking">
+      <div class="card-head">
+        <h2 class="card-title">#18 Optical Fiber Inspection &amp; Scratch Detection</h2>
+        <span class="badge">Single-arm FR3</span>
+      </div>
+      <div class="meta">networking/optical_fiber_inspection_scratch_detection</div>
+      <video controls playsinline preload="metadata" src="./optical_fiber_inspection_scratch_detection_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./optical_fiber_inspection_scratch_detection_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="fault_diagnosis">
+      <div class="card-head">
+        <h2 class="card-title">#19 Electrical Fault Diagnosis (Multimeter)</h2>
+        <span class="badge">Dual-arm FR3</span>
+      </div>
+      <div class="meta">fault_diagnosis/electrical_fault_diagnosis_multimeter</div>
+      <video controls playsinline preload="metadata" src="./electrical_fault_diagnosis_multimeter_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./electrical_fault_diagnosis_multimeter_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+    <article class="card" data-domain="fault_diagnosis">
+      <div class="card-head">
+        <h2 class="card-title">#20 Multi-Fault Server Diagnosis &amp; Restoration</h2>
+        <span class="badge">Dual-arm FR3</span>
+      </div>
+      <div class="meta">fault_diagnosis/multi_fault_server_diagnosis_restoration</div>
+      <video controls playsinline preload="metadata" src="./multi_fault_server_diagnosis_restoration_demo.mp4"></video>
+      <div class="card-foot">
+        <span>30 FPS H.264</span>
+        <a href="./multi_fault_server_diagnosis_restoration_demo.mp4" download>Download MP4</a>
+      </div>
+    </article>
+  </main>
   <script>
-    const TASKS = [
-      { n: 1, domain: "gpu_thermal", robot: "Single-arm FR3", title: "Thermal Paste Replacement", id: "gpu_thermal/thermal_paste_replacement", file: "thermal_paste_replacement_demo.mp4" },
-      { n: 2, domain: "gpu_thermal", robot: "Dual-arm FR3", title: "VRAM Thermal Pad Replacement", id: "gpu_thermal/vram_thermal_pad_replacement", file: "vram_pad_demo_seed42.mp4" },
-      { n: 3, domain: "gpu_thermal", robot: "Single-arm FR3", title: "Heatsink Fin Straightening", id: "gpu_thermal/heatsink_fin_straightening", file: "heatsink_fin_straightening_demo.mp4" },
-      { n: 4, domain: "pcb_repair", robot: "Single-arm FR3", title: "Bent CPU Socket Pin Restoration", id: "pcb_repair/bent_cpu_socket_pin_restoration", file: "bent_cpu_socket_pin_restoration_demo.mp4" },
-      { n: 5, domain: "pcb_repair", robot: "Single-arm FR3", title: "Capacitor Replacement & Microsoldering", id: "pcb_repair/capacitor_replacement_microsoldering", file: "capacitor_replacement_microsoldering_demo.mp4" },
-      { n: 6, domain: "pcb_repair", robot: "Single-arm FR3", title: "PCB Contamination & Corrosion Removal", id: "pcb_repair/pcb_contamination_corrosion_removal", file: "pcb_contamination_corrosion_removal_demo.mp4" },
-      { n: 7, domain: "pcb_repair", robot: "Single-arm FR3", title: "Motherboard Trace Damage Repair", id: "pcb_repair/motherboard_trace_damage_repair", file: "motherboard_trace_damage_repair_demo.mp4" },
-      { n: 8, domain: "pcb_repair", robot: "Single-arm FR3", title: "GPU PCB Warpage Inspection", id: "pcb_repair/gpu_pcb_warpage_inspection", file: "gpu_pcb_warpage_inspection_demo.mp4" },
-      { n: 9, domain: "mechanical_repair", robot: "Single-arm FR3", title: "Stripped Screw Extraction", id: "mechanical_repair/stripped_screw_extraction", file: "stripped_screw_extraction_demo.mp4" },
-      { n: 10, domain: "mechanical_repair", robot: "Single-arm FR3", title: "Damaged Screw Thread Restoration", id: "mechanical_repair/damaged_screw_thread_restoration", file: "damaged_screw_thread_restoration_demo.mp4" },
-      { n: 11, domain: "mechanical_repair", robot: "Single-arm UR10e", title: "Jammed Server Rail Recovery", id: "mechanical_repair/jammed_server_rail_recovery", file: "jammed_server_rail_recovery_demo.mp4" },
-      { n: 12, domain: "mechanical_repair", robot: "Dual-arm FR3", title: "Server Fan Bearing Replacement", id: "mechanical_repair/server_fan_bearing_replacement", file: "server_fan_bearing_replacement_demo.mp4" },
-      { n: 13, domain: "liquid_cooling", robot: "Dual-arm FR3", title: "Coolant O-Ring Seal Replacement", id: "liquid_cooling/coolant_oring_seal_replacement", file: "coolant_oring_seal_replacement_demo.mp4" },
-      { n: 14, domain: "liquid_cooling", robot: "Dual-arm FR3", title: "Cold Plate Unclogging", id: "liquid_cooling/cold_plate_unclogging", file: "cold_plate_unclogging_demo.mp4" },
-      { n: 15, domain: "liquid_cooling", robot: "Single-arm FR3", title: "Coolant Leak Detection & Isolation", id: "liquid_cooling/coolant_leak_detection_isolation", file: "coolant_leak_detection_isolation_demo.mp4" },
-      { n: 16, domain: "networking", robot: "Single-arm FR3", title: "Damaged Connector Latch Repair", id: "networking/damaged_connector_latch_repair", file: "damaged_connector_latch_repair_demo.mp4" },
-      { n: 17, domain: "networking", robot: "Dual-arm FR3", title: "Damaged Cable Retermination & Crimping", id: "networking/damaged_cable_retermination_crimping", file: "damaged_cable_retermination_crimping_demo.mp4" },
-      { n: 18, domain: "networking", robot: "Single-arm FR3", title: "Optical Fiber Inspection & Scratch Detection", id: "networking/optical_fiber_inspection_scratch_detection", file: "optical_fiber_inspection_scratch_detection_demo.mp4" },
-      { n: 19, domain: "fault_diagnosis", robot: "Dual-arm FR3", title: "Electrical Fault Diagnosis (Multimeter)", id: "fault_diagnosis/electrical_fault_diagnosis_multimeter", file: "electrical_fault_diagnosis_multimeter_demo.mp4" },
-      { n: 20, domain: "fault_diagnosis", robot: "Dual-arm FR3", title: "Multi-Fault Server Diagnosis & Restoration", id: "fault_diagnosis/multi_fault_server_diagnosis_restoration", file: "multi_fault_server_diagnosis_restoration_demo.mp4" }
-    ];
-
-    const gallery = document.getElementById("gallery");
-    for (const t of TASKS) {
-      const card = document.createElement("article");
-      card.className = "card";
-      card.dataset.domain = t.domain;
-      card.innerHTML = `
-        <div class="card-head">
-          <h2 class="card-title">#${t.n} ${t.title}</h2>
-          <span class="badge">${t.robot}</span>
-        </div>
-        <div class="meta">${t.id}</div>
-        <video controls playsinline preload="metadata" src="./${t.file}"></video>
-        <div class="card-foot">
-          <span>30 FPS H.264</span>
-          <a href="./${t.file}" download>Download MP4</a>
-        </div>
-      `;
-      gallery.appendChild(card);
-    }
-
     document.getElementById("filters").addEventListener("click", (e) => {
       if (e.target.tagName !== "BUTTON") return;
       for (const b of document.querySelectorAll("#filters button")) b.classList.remove("active");
