@@ -89,6 +89,17 @@ faultbench-replay \
   --save-trace outputs/vram_seed42.trace.json
 ```
 
+Record a continuous real-time 30 FPS macOS-compatible MP4 with side-by-side wide and close-up views (works with both `--policy` rollouts and `--from-trace` replays without changing physics or SHA-256 digests):
+
+```bash
+faultbench-replay \
+  --task gpu_thermal/vram_thermal_pad_replacement \
+  --seed 42 \
+  --policy oracle \
+  --record-video outputs/vram_pad_seed42_split.mp4 \
+  --video-views split
+```
+
 Replay the recorded trace directly in Newton and verify bit-exact SHA-256 frame-by-frame digest equality:
 
 ```bash

@@ -9,6 +9,13 @@ from pathlib import Path
 
 from faultbench.core.replay import ReplayTrace, replay_trace, run_rollout
 from faultbench.core.types import TaskStatus
+from faultbench.core.video import (
+    NewtonVideoRecorder,
+    VideoConfig,
+    VideoMetadata,
+    parse_video_size,
+    parse_view_list,
+)
 from faultbench.sim.dual_fr3 import FR3Kinematics
 from faultbench_assets.catalog import build_all_assets
 from faultbench_tasks.gpu_thermal.vram_thermal_pad_replacement import (
@@ -72,6 +79,28 @@ def main_replay(argv: list[str] | None = None) -> int:
         default=None,
         help="Replay a saved trace JSON directly in Newton and verify bit-exact SHA-256 digest match.",
     )
+    parser.add_argument(
+        "--record-video",
+        type=Path,
+        default=None,
+        help="Optional MP4 path to record a continuous real-time video without altering physics.",
+    )
+    parser.add_argument(
+        "--video-views",
+        default="split",
+        help="Camera views: 'split' (wide+closeup), 'wide', 'closeup', or comma-separated preset names.",
+    )
+    parser.add_argument(
+        "--video-fps",
+        type=float,
+        default=None,
+        help="Output FPS (default: exact real-time environment control rate).",
+    )
+    parser.add_argument(
+        "--video-size",
+        default="640x480",
+        help="Per-view resolution WIDTHxHEIGHT (even integers, default: 640x480).",
+    )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON output.")
     args = parser.parse_args(argv)
 
@@ -79,12 +108,34 @@ def main_replay(argv: list[str] | None = None) -> int:
         print(f"Error: task {args.task!r} is not implemented yet.", file=sys.stderr)
         return 2
 
+    recorder: NewtonVideoRecorder | None = None
+    if args.record_video is not None:
+        w, h = parse_video_size(args.video_size)
+        views = parse_view_list(args.video_views)
+        recorder = NewtonVideoRecorder(
+            VideoConfig(
+                output_path=args.record_video,
+                views=views,
+                width=w,
+                height=h,
+                fps=args.video_fps,
+            )
+        )
+
     env = VramThermalPadReplacementEnv()
+    on_step = recorder.capture if recorder is not None else None
+    video_meta: VideoMetadata | None = None
 
     if args.from_trace is not None:
         trace = ReplayTrace.load(args.from_trace)
-        result, exact_match = replay_trace(env, trace)
+        try:
+            result, exact_match = replay_trace(env, trace, on_step=on_step)
+        finally:
+            if recorder is not None:
+                video_meta = recorder.close()
         payload = {**result.to_dict(), "exact_replay_match": exact_match}
+        if video_meta is not None:
+            payload["video"] = video_meta.to_dict()
         if args.json:
             print(json.dumps(payload, indent=2))
         else:
@@ -96,22 +147,35 @@ def main_replay(argv: list[str] | None = None) -> int:
             for c in result.rubric.criteria:
                 tag = "PASS" if c.passed else "FAIL"
                 print(f"  [{tag}] {c.name:24s} {c.detail}")
+            if video_meta is not None:
+                print(
+                    f"VIDEO path={video_meta.output_path} size={video_meta.width}x{video_meta.height} "
+                    f"fps={video_meta.fps:.2f} frames={video_meta.frames_written} views={','.join(video_meta.views)}"
+                )
         return 0 if exact_match else 1
 
     kin = FR3Kinematics(env.cfg.robot)
     policy = make_policy(args.policy, kinematics=kin)
-    result, trace = run_rollout(
-        env,
-        policy,
-        seed=args.seed,
-        max_steps=args.max_steps,
-        record_trace=args.save_trace is not None,
-    )
+    try:
+        result, trace = run_rollout(
+            env,
+            policy,
+            seed=args.seed,
+            max_steps=args.max_steps,
+            record_trace=args.save_trace is not None,
+            on_step=on_step,
+        )
+    finally:
+        if recorder is not None:
+            video_meta = recorder.close()
     if args.save_trace is not None and trace is not None:
         trace.save(args.save_trace)
 
+    payload = result.to_dict()
+    if video_meta is not None:
+        payload["video"] = video_meta.to_dict()
     if args.json:
-        print(json.dumps(result.to_dict(), indent=2))
+        print(json.dumps(payload, indent=2))
     else:
         print(
             f"ROLLOUT task={result.task_id} policy={result.policy_name} seed={result.seed} "
@@ -122,6 +186,11 @@ def main_replay(argv: list[str] | None = None) -> int:
         for c in result.rubric.criteria:
             tag = "PASS" if c.passed else "FAIL"
             print(f"  [{tag}] {c.name:24s} {c.detail}")
+        if video_meta is not None:
+            print(
+                f"VIDEO path={video_meta.output_path} size={video_meta.width}x{video_meta.height} "
+                f"fps={video_meta.fps:.2f} frames={video_meta.frames_written} views={','.join(video_meta.views)}"
+            )
     return 0
 
 

@@ -18,10 +18,18 @@ from faultbench.core.types import (
     TaskPriority,
     TaskStatus,
 )
+from faultbench.core.video import (
+    CameraSpec,
+    NewtonVideoRecorder,
+    VideoConfig,
+    VideoMetadata,
+)
 
 __all__ = [
+    "CameraSpec",
     "DualArmCommand",
     "NewtonTaskEnv",
+    "NewtonVideoRecorder",
     "ReplayFrame",
     "ReplayTrace",
     "RolloutResult",
@@ -31,6 +39,8 @@ __all__ = [
     "TaskMeta",
     "TaskPriority",
     "TaskStatus",
+    "VideoConfig",
+    "VideoMetadata",
     "compute_trace_digest",
     "replay_trace",
     "run_rollout",

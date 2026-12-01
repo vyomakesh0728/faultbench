@@ -17,6 +17,7 @@ from newton.sensors import SensorContact
 
 from faultbench.core.env import NewtonTaskEnv
 from faultbench.core.types import DualArmCommand, RubricReport
+from faultbench.core.video import CameraSpec
 from faultbench_assets.consumables.thermal_pads import RELEASE_LINER_SPEC
 from faultbench_tasks.gpu_thermal.vram_thermal_pad_replacement.cfg import TaskCfg
 from faultbench_tasks.gpu_thermal.vram_thermal_pad_replacement.domain import (
@@ -378,3 +379,33 @@ class VramThermalPadReplacementEnv(NewtonTaskEnv):
     def evaluate_rubric(self) -> RubricReport:
         """Evaluate the pure deterministic rubric against live physics state."""
         return evaluate_rubric(self.snapshot(), self.episode, self._cfg.rubric, self._safety)
+
+    @property
+    def control_fps(self) -> float:
+        return float(self._cfg.sim.control_hz)
+
+    def render_source(self) -> tuple[newton.Model, newton.State]:
+        if self._model is None or self._state_0 is None:
+            raise RuntimeError("Environment must be reset(seed) before accessing render_source()")
+        return self._model, self._state_0
+
+    def camera_presets(self) -> dict[str, CameraSpec]:
+        pcb_x, pcb_y = self._cfg.workcell.gpu_pcb_xy
+        return {
+            "wide": CameraSpec(
+                name="wide",
+                lookat=(0.0, -0.04, 0.28),
+                distance=1.42,
+                elevation_deg=-28.0,
+                azimuth_deg=90.0,
+                fovy_deg=45.0,
+            ),
+            "closeup": CameraSpec(
+                name="closeup",
+                lookat=(pcb_x - 0.015, pcb_y - 0.115, 0.055),
+                distance=0.48,
+                elevation_deg=-21.0,
+                azimuth_deg=90.0,
+                fovy_deg=44.0,
+            ),
+        }

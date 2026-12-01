@@ -1,0 +1,467 @@
+"""Reusable, macOS-compatible headless video recorder for FaultBench Newton environments.
+
+Builds an isolated visual-only MuJoCo mirror from any ``newton.Model``'s visible
+shapes (preserving CAD meshes and UsdShade colors without touching physics or
+solver internals), renders one or more named viewpoints via ``mujoco.Renderer``,
+and streams raw RGB24 frames into an H.264 ``yuv420p`` ``+faststart`` MP4 via
+``ffmpeg``.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import mujoco
+import newton
+import numpy as np
+
+
+@dataclass(frozen=True)
+class CameraSpec:
+    """Orbiting free-camera viewpoint specification in world coordinates."""
+
+    name: str
+    lookat: tuple[float, float, float]
+    distance: float
+    elevation_deg: float
+    azimuth_deg: float
+    fovy_deg: float = 45.0
+
+
+DEFAULT_CAMERAS: dict[str, CameraSpec] = {
+    "wide": CameraSpec(
+        name="wide",
+        lookat=(0.0, -0.04, 0.28),
+        distance=1.42,
+        elevation_deg=-28.0,
+        azimuth_deg=90.0,
+        fovy_deg=45.0,
+    ),
+    "closeup": CameraSpec(
+        name="closeup",
+        lookat=(-0.03, 0.01, 0.04),
+        distance=0.54,
+        elevation_deg=-34.0,
+        azimuth_deg=82.0,
+        fovy_deg=42.0,
+    ),
+}
+
+
+@dataclass(frozen=True)
+class VideoConfig:
+    """Configuration for recording a continuous real-time rollout MP4."""
+
+    output_path: Path
+    views: tuple[str, ...] = ("wide", "closeup")
+    width: int = 640
+    height: int = 480
+    fps: float | None = None
+    crf: int = 18
+    divider_px: int = 2
+
+    def __post_init__(self) -> None:
+        if not self.views:
+            raise ValueError("VideoConfig.views must contain at least one camera view name")
+        if self.width <= 0 or self.height <= 0:
+            raise ValueError(f"Video panel dimensions must be positive, got {self.width}x{self.height}")
+        if self.width % 2 != 0 or self.height % 2 != 0:
+            raise ValueError(f"Video panel dimensions must be even for yuv420p, got {self.width}x{self.height}")
+        if self.divider_px < 0 or self.divider_px % 2 != 0:
+            raise ValueError(f"divider_px must be non-negative and even, got {self.divider_px}")
+        if self.fps is not None and self.fps <= 0.0:
+            raise ValueError(f"fps must be positive, got {self.fps}")
+
+    @property
+    def frame_width(self) -> int:
+        n = len(self.views)
+        return n * self.width + max(0, n - 1) * self.divider_px
+
+    @property
+    def frame_height(self) -> int:
+        return self.height
+
+
+@dataclass(frozen=True)
+class VideoMetadata:
+    """Summary metadata returned when a recording is finalized."""
+
+    output_path: Path
+    width: int
+    height: int
+    fps: float
+    frames_written: int
+    views: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "output_path": str(self.output_path),
+            "width": self.width,
+            "height": self.height,
+            "fps": round(self.fps, 4),
+            "frames_written": self.frames_written,
+            "duration_s": round(self.frames_written / self.fps, 4) if self.fps > 0 else 0.0,
+            "views": list(self.views),
+        }
+
+
+def parse_view_list(views_arg: str) -> tuple[str, ...]:
+    """Parse CLI view selector ('split' -> ('wide', 'closeup'), or comma-separated names)."""
+    token = views_arg.strip()
+    if token == "split":
+        return ("wide", "closeup")
+    parts = tuple(v.strip() for v in token.split(",") if v.strip())
+    if not parts:
+        raise ValueError(f"Invalid --video-views value: {views_arg!r}")
+    return parts
+
+
+def parse_video_size(size_arg: str) -> tuple[int, int]:
+    """Parse 'WIDTHxHEIGHT' string into even integer pixel dimensions."""
+    parts = size_arg.lower().split("x")
+    if len(parts) != 2:
+        raise ValueError(f"Expected WIDTHxHEIGHT for --video-size, got {size_arg!r}")
+    w, h = int(parts[0]), int(parts[1])
+    if w <= 0 or h <= 0 or w % 2 != 0 or h % 2 != 0:
+        raise ValueError(f"--video-size dimensions must be positive even integers, got {w}x{h}")
+    return w, h
+
+
+def resolve_ffmpeg_exe() -> str:
+    """Locate an H.264-capable ffmpeg executable on PATH or via imageio-ffmpeg."""
+    for candidate in (
+        shutil.which("ffmpeg"),
+        str(Path.home() / ".local" / "bin" / "ffmpeg"),
+        "/opt/homebrew/bin/ffmpeg",
+        "/usr/local/bin/ffmpeg",
+    ):
+        if candidate and Path(candidate).is_file():
+            return str(candidate)
+    try:
+        import imageio_ffmpeg  # type: ignore[import-not-found]
+
+        return str(imageio_ffmpeg.get_ffmpeg_exe())
+    except ImportError as exc:
+        raise RuntimeError(
+            "Could not find an 'ffmpeg' binary on PATH (and 'imageio-ffmpeg' is not installed). "
+            "Install ffmpeg (e.g. 'brew install ffmpeg') or imageio-ffmpeg to record MP4 videos."
+        ) from exc
+
+
+def _build_visual_mirror(
+    model: newton.Model,
+    panel_width: int,
+    panel_height: int,
+) -> tuple[mujoco.MjModel, mujoco.MjData]:
+    """Compile an isolated visual-only MuJoCo MjModel mirroring Newton's visible shapes."""
+    spec = mujoco.MjSpec()
+    spec.option.gravity = [0.0, 0.0, 0.0]
+    spec.visual.headlight.diffuse = [0.55, 0.55, 0.55]
+    spec.visual.headlight.ambient = [0.35, 0.35, 0.35]
+    spec.visual.headlight.specular = [0.20, 0.20, 0.20]
+    spec.visual.global_.offwidth = max(panel_width, 1920)
+    spec.visual.global_.offheight = max(panel_height, 1080)
+    spec.visual.rgba.haze = [0.92, 0.94, 0.96, 1.0]
+
+    spec.add_texture(
+        name="sky",
+        type=mujoco.mjtTexture.mjTEXTURE_SKYBOX,
+        builtin=mujoco.mjtBuiltin.mjBUILTIN_GRADIENT,
+        rgb1=[0.90, 0.93, 0.96],
+        rgb2=[0.78, 0.83, 0.88],
+        width=64,
+        height=64,
+    )
+    spec.add_texture(
+        name="floor_tex",
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        builtin=mujoco.mjtBuiltin.mjBUILTIN_CHECKER,
+        rgb1=[0.84, 0.86, 0.88],
+        rgb2=[0.79, 0.81, 0.84],
+        width=256,
+        height=256,
+    )
+    floor_mat = spec.add_material(name="floor_mat", texrepeat=[12.0, 12.0], reflectance=0.04)
+    floor_mat.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = "floor_tex"
+
+    spec.worldbody.add_light(
+        pos=[0.0, -1.0, 2.0],
+        dir=[0.2, 0.4, -1.0],
+        type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
+        diffuse=[0.75, 0.75, 0.75],
+        specular=[0.25, 0.25, 0.25],
+        castshadow=True,
+    )
+    spec.worldbody.add_light(
+        pos=[-1.0, 0.5, 1.5],
+        dir=[0.4, -0.2, -1.0],
+        type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
+        diffuse=[0.45, 0.45, 0.45],
+        specular=[0.10, 0.10, 0.10],
+        castshadow=False,
+    )
+
+    mocap_bodies = [spec.worldbody.add_body(name=f"b_{b}", mocap=True) for b in range(model.body_count)]
+
+    vis_flag = int(newton.ShapeFlags.VISIBLE)
+    flags = model.shape_flags.numpy()
+    types = model.shape_type.numpy()
+    bodies = model.shape_body.numpy()
+    xforms = model.shape_transform.numpy()
+    scales = model.shape_scale.numpy()
+    colors = model.shape_color.numpy()
+
+    mesh_cache: dict[tuple[int, tuple[float, float, float]], str] = {}
+    for s in range(model.shape_count):
+        if not (int(flags[s]) & vis_flag):
+            continue
+        body_idx = int(bodies[s])
+        parent = spec.worldbody if body_idx < 0 else mocap_bodies[body_idx]
+        xf = xforms[s]
+        pos = [float(xf[0]), float(xf[1]), float(xf[2])]
+        quat = [float(xf[6]), float(xf[3]), float(xf[4]), float(xf[5])]
+        sc = (float(scales[s, 0]), float(scales[s, 1]), float(scales[s, 2]))
+        rgba = [float(colors[s, 0]), float(colors[s, 1]), float(colors[s, 2]), 1.0]
+        gt = int(types[s])
+
+        if gt == int(newton.GeoType.PLANE):
+            parent.add_geom(
+                name=f"s_{s}",
+                type=mujoco.mjtGeom.mjGEOM_PLANE,
+                pos=pos,
+                quat=quat,
+                size=[4.0, 4.0, 0.05],
+                material="floor_mat",
+            )
+        elif gt == int(newton.GeoType.BOX):
+            parent.add_geom(
+                name=f"s_{s}",
+                type=mujoco.mjtGeom.mjGEOM_BOX,
+                pos=pos,
+                quat=quat,
+                size=[max(1e-5, abs(v)) for v in sc],
+                rgba=rgba,
+            )
+        elif gt == int(newton.GeoType.SPHERE):
+            parent.add_geom(
+                name=f"s_{s}",
+                type=mujoco.mjtGeom.mjGEOM_SPHERE,
+                pos=pos,
+                quat=quat,
+                size=[max(1e-5, abs(sc[0])), 0.0, 0.0],
+                rgba=rgba,
+            )
+        elif gt == int(newton.GeoType.CAPSULE):
+            parent.add_geom(
+                name=f"s_{s}",
+                type=mujoco.mjtGeom.mjGEOM_CAPSULE,
+                pos=pos,
+                quat=quat,
+                size=[max(1e-5, abs(sc[0])), max(1e-5, abs(sc[1])), 0.0],
+                rgba=rgba,
+            )
+        elif gt == int(newton.GeoType.CYLINDER):
+            parent.add_geom(
+                name=f"s_{s}",
+                type=mujoco.mjtGeom.mjGEOM_CYLINDER,
+                pos=pos,
+                quat=quat,
+                size=[max(1e-5, abs(sc[0])), max(1e-5, abs(sc[1])), 0.0],
+                rgba=rgba,
+            )
+        elif gt == int(newton.GeoType.ELLIPSOID):
+            parent.add_geom(
+                name=f"s_{s}",
+                type=mujoco.mjtGeom.mjGEOM_ELLIPSOID,
+                pos=pos,
+                quat=quat,
+                size=[max(1e-5, abs(v)) for v in sc],
+                rgba=rgba,
+            )
+        elif gt in (int(newton.GeoType.MESH), int(newton.GeoType.CONVEX_MESH)):
+            src = model.shape_source[s]
+            if src is None or len(src.vertices) == 0 or len(src.indices) == 0:
+                continue
+            key = (id(src), (round(sc[0], 6), round(sc[1], 6), round(sc[2], 6)))
+            mname = mesh_cache.get(key)
+            if mname is None:
+                mname = f"m_{len(mesh_cache)}"
+                verts = np.asarray(src.vertices, dtype=np.float64) * np.asarray(sc, dtype=np.float64)
+                faces = np.asarray(src.indices, dtype=np.int32).reshape(-1, 3)
+                spec.add_mesh(name=mname, uservert=verts.reshape(-1), userface=faces.reshape(-1))
+                mesh_cache[key] = mname
+            parent.add_geom(
+                name=f"s_{s}",
+                type=mujoco.mjtGeom.mjGEOM_MESH,
+                meshname=mname,
+                pos=pos,
+                quat=quat,
+                rgba=rgba,
+            )
+
+    mj_model = spec.compile()
+    mj_data = mujoco.MjData(mj_model)
+    return mj_model, mj_data
+
+
+def _make_mjv_camera(cam: CameraSpec) -> mujoco.MjvCamera:
+    mjv = mujoco.MjvCamera()
+    mjv.type = mujoco.mjtCamera.mjCAMERA_FREE
+    mjv.lookat[:] = cam.lookat
+    mjv.distance = float(cam.distance)
+    mjv.elevation = float(cam.elevation_deg)
+    mjv.azimuth = float(cam.azimuth_deg)
+    return mjv
+
+
+class NewtonVideoRecorder:
+    """Observer-style multi-view MP4 recorder decoupled from physics solvers.
+
+    Use as a context manager and pass ``recorder.capture`` as ``on_step`` to
+    ``run_rollout`` or ``replay_trace``:
+
+    .. code-block:: python
+
+        with NewtonVideoRecorder(VideoConfig(Path("out/demo.mp4"))) as rec:
+            result, _ = run_rollout(env, policy, seed=42, max_steps=900, on_step=rec.capture)
+    """
+
+    def __init__(self, cfg: VideoConfig) -> None:
+        self._cfg = cfg
+        self._model_id: int | None = None
+        self._mj_model: mujoco.MjModel | None = None
+        self._mj_data: mujoco.MjData | None = None
+        self._renderer: mujoco.Renderer | None = None
+        self._cameras: list[tuple[CameraSpec, mujoco.MjvCamera]] = []
+        self._divider: np.ndarray | None = (
+            np.full((cfg.height, cfg.divider_px, 3), 24, dtype=np.uint8) if cfg.divider_px > 0 else None
+        )
+        self._proc: subprocess.Popen[bytes] | None = None
+        self._fps: float = float(cfg.fps) if cfg.fps is not None else 30.0
+        self._frames_written: int = 0
+        self._closed: bool = False
+
+    def __enter__(self) -> NewtonVideoRecorder:
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
+    def _start_encoder(self, fps: float) -> None:
+        ffmpeg = resolve_ffmpeg_exe()
+        self._cfg.output_path.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [
+            ffmpeg,
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "rawvideo",
+            "-vcodec",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-s",
+            f"{self._cfg.frame_width}x{self._cfg.frame_height}",
+            "-r",
+            f"{fps:.6f}",
+            "-i",
+            "-",
+            "-an",
+            "-vcodec",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            str(self._cfg.crf),
+            "-preset",
+            "medium",
+            "-movflags",
+            "+faststart",
+            str(self._cfg.output_path),
+        ]
+        self._proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def _ensure_attached(self, env: Any, model: newton.Model) -> None:
+        if self._model_id == id(model) and self._renderer is not None:
+            return
+        if self._renderer is not None:
+            self._renderer.close()
+            self._renderer = None
+
+        presets = dict(DEFAULT_CAMERAS)
+        if hasattr(env, "camera_presets"):
+            presets.update(env.camera_presets())
+
+        resolved: list[tuple[CameraSpec, mujoco.MjvCamera]] = []
+        for view_name in self._cfg.views:
+            if view_name not in presets:
+                available = ", ".join(sorted(presets))
+                raise ValueError(f"Unknown camera view {view_name!r}; available: {available}")
+            spec = presets[view_name]
+            resolved.append((spec, _make_mjv_camera(spec)))
+        self._cameras = resolved
+
+        self._mj_model, self._mj_data = _build_visual_mirror(model, self._cfg.width, self._cfg.height)
+        self._renderer = mujoco.Renderer(self._mj_model, height=self._cfg.height, width=self._cfg.width)
+        self._model_id = id(model)
+
+        if self._proc is None:
+            self._fps = float(self._cfg.fps) if self._cfg.fps is not None else float(getattr(env, "control_fps", 30.0))
+            self._start_encoder(self._fps)
+
+    def capture(self, env: Any, snapshot: Any | None = None) -> None:
+        """Render the current read-only Newton state and append one video frame."""
+        if self._closed:
+            raise RuntimeError("Cannot capture frames after NewtonVideoRecorder.close()")
+        model, state = env.render_source()
+        self._ensure_attached(env, model)
+        assert self._mj_model is not None and self._mj_data is not None and self._renderer is not None
+
+        if model.body_count > 0:
+            bq = state.body_q.numpy()
+            self._mj_data.mocap_pos[:] = bq[:, :3]
+            self._mj_data.mocap_quat[:, 0] = bq[:, 6]
+            self._mj_data.mocap_quat[:, 1:] = bq[:, 3:6]
+        mujoco.mj_kinematics(self._mj_model, self._mj_data)
+
+        panels: list[np.ndarray] = []
+        for idx, (cam_spec, mjv_cam) in enumerate(self._cameras):
+            self._mj_model.vis.global_.fovy = float(cam_spec.fovy_deg)
+            self._renderer.update_scene(self._mj_data, camera=mjv_cam)
+            panels.append(self._renderer.render())
+            if idx + 1 < len(self._cameras) and self._divider is not None:
+                panels.append(self._divider)
+
+        frame = panels[0] if len(panels) == 1 else np.concatenate(panels, axis=1)
+        assert self._proc is not None and self._proc.stdin is not None
+        self._proc.stdin.write(np.ascontiguousarray(frame, dtype=np.uint8).tobytes())
+        self._frames_written += 1
+
+    def close(self) -> VideoMetadata:
+        """Flush and finalize the MP4 container and release OpenGL resources."""
+        if not self._closed:
+            self._closed = True
+            if self._renderer is not None:
+                self._renderer.close()
+                self._renderer = None
+            if self._proc is not None:
+                assert self._proc.stdin is not None
+                self._proc.stdin.close()
+                stderr = self._proc.stderr.read().decode("utf-8", errors="replace") if self._proc.stderr else ""
+                rc = self._proc.wait()
+                self._proc = None
+                if rc != 0:
+                    raise RuntimeError(f"ffmpeg failed with exit code {rc}: {stderr.strip()}")
+        return VideoMetadata(
+            output_path=self._cfg.output_path,
+            width=self._cfg.frame_width,
+            height=self._cfg.frame_height,
+            fps=self._fps,
+            frames_written=self._frames_written,
+            views=self._cfg.views,
+        )

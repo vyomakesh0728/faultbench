@@ -6,7 +6,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from faultbench.core.env import NewtonTaskEnv, PolicyProtocol
 from faultbench.core.types import DualArmCommand, RolloutResult
@@ -92,10 +92,13 @@ def run_rollout(
     seed: int,
     max_steps: int,
     record_trace: bool = False,
+    on_step: Callable[[NewtonTaskEnv, Any], None] | None = None,
 ) -> tuple[RolloutResult, ReplayTrace | None]:
     """Execute a complete policy rollout in Newton and return the verified result."""
     snapshot = env.reset(seed)
     policy.reset(env)
+    if on_step is not None:
+        on_step(env, snapshot)
 
     frames: list[ReplayFrame] = []
     frame_digests: list[str] = [compute_snapshot_digest(snapshot.to_canonical_dict())]
@@ -107,6 +110,8 @@ def run_rollout(
         cmd = policy.act(snapshot)
         snapshot = env.step(cmd)
         steps += 1
+        if on_step is not None:
+            on_step(env, snapshot)
         snap_digest = compute_snapshot_digest(snapshot.to_canonical_dict())
         frame_digests.append(snap_digest)
         if record_trace:
@@ -139,14 +144,22 @@ def run_rollout(
     return result, trace
 
 
-def replay_trace(env: NewtonTaskEnv, trace: ReplayTrace) -> tuple[RolloutResult, bool]:
+def replay_trace(
+    env: NewtonTaskEnv,
+    trace: ReplayTrace,
+    on_step: Callable[[NewtonTaskEnv, Any], None] | None = None,
+) -> tuple[RolloutResult, bool]:
     """Replay recorded commands directly in Newton and verify bit-exact digest equality."""
     snapshot = env.reset(trace.seed)
+    if on_step is not None:
+        on_step(env, snapshot)
     frame_digests: list[str] = [compute_snapshot_digest(snapshot.to_canonical_dict())]
     all_frames_match = True
 
     for frame in trace.frames:
         snapshot = env.step(frame.command)
+        if on_step is not None:
+            on_step(env, snapshot)
         snap_digest = compute_snapshot_digest(snapshot.to_canonical_dict())
         frame_digests.append(snap_digest)
         if snap_digest != frame.state_digest:

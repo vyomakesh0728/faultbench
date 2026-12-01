@@ -107,3 +107,54 @@ class NewtonTaskEnv(ABC):
 | Release liner pull-tab & wrist tilt | Short pull-tab with vertical right-arm approach | Extended 68 mm industrial pull-tab leader + `+33°` right-arm pitch tilt | Measured `fr3_hand` (`63.3 mm` X extent) and `fr3_link6` protrusion require `>72 mm` TCP X separation and wrist lean to guarantee collision-free bimanual peeling. |
 | Safety telemetry on `SceneSnapshot` | Passed only as separate argument to `evaluate_rubric` | Stored as `snapshot.safety` (with optional override parameter kept on `evaluate_rubric`) | Ensures SHA-256 replay trace digests verify deterministic `SensorContact` telemetry as well as kinematic poses. |
 | Closed-loop in-hand offset servoing | Purely open-loop planned waypoints | Closed-loop XY offset compensation right before `PLACE_APPROACH` using `snapshot` | Cancels small `1-5 mm` in-hand slip accumulated during pickup and bimanual peeling across rotated VRAM sites without teleportation. |
+
+---
+
+## 5. Reusable Video Recording Subsystem (`faultbench.core.video`)
+
+### Two Candidate Shapes Compared
+
+1. **Shape 1 — Solver-Coupled MuJoCo Renderer (`env._solver.mj_model`)** (Rejected):
+   - Renders `SolverMuJoCo.mj_model` directly and hooks into `env.step()`.
+   - Drops visual-only shapes (`parse_visuals_as_colliders=False` on FR3 URDF and damaged-pad visual meshes), strips `UsdShade` colors (`69` gray colliders vs `114` colored visual shapes), couples to `SolverMuJoCo` internals, and breaks for future environments using non-MuJoCo Newton solvers.
+2. **Shape 2 — Decoupled Newton-Model Visual Mirror + Rollout Observer Hook** (Selected):
+   - Single owner (`faultbench.core.video.NewtonVideoRecorder`) consumes read-only `(newton.Model, newton.State)` via `NewtonTaskEnv.render_source()` and optional `NewtonTaskEnv.camera_presets()`.
+   - Compiles an isolated visual-only MuJoCo `MjModel` (`mocap=True` per Newton body) from all `ShapeFlags.VISIBLE` shapes (`shape_color`, `shape_transform`, `shape_scale`, meshes and primitives), renders one or more cameras via headless `mujoco.Renderer` (macOS-compatible, zero extra graphics dependencies), and pipes raw RGB24 frames into H.264 `yuv420p` `+faststart` MP4 via `ffmpeg`.
+   - Attached to `run_rollout` and `replay_trace` through an optional `on_step` observer callback and exposed via existing `faultbench-replay --record-video`, guaranteeing zero mutation of physics, oracle behavior, or SHA-256 `state_digest`.
+
+### Contracts
+
+```python
+# faultbench.core.video
+@dataclass(frozen=True)
+class CameraSpec:
+    name: str
+    lookat: tuple[float, float, float]
+    distance: float
+    elevation_deg: float
+    azimuth_deg: float
+    fovy_deg: float = 45.0
+
+@dataclass(frozen=True)
+class VideoConfig:
+    output_path: Path
+    views: tuple[str, ...] = ("wide", "closeup")
+    width: int = 640
+    height: int = 480
+    fps: float | None = None  # defaults to env.control_fps (exact 1x real-time)
+    crf: int = 18
+    divider_px: int = 2
+
+class NewtonVideoRecorder:
+    def capture(self, env: NewtonTaskEnv, snapshot: Any | None = None) -> None: ...
+    def close(self) -> VideoMetadata: ...
+```
+
+```python
+# faultbench.core.env (additions on NewtonTaskEnv)
+class NewtonTaskEnv(ABC):
+    @property
+    def control_fps(self) -> float: ...
+    def render_source(self) -> tuple[Any, Any]: ...
+    def camera_presets(self) -> dict[str, CameraSpec]: ...
+```
