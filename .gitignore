@@ -19,6 +19,5 @@ venv/
 
 # Local rollout traces / artifacts (reproducible via CLI)
 artifacts/
-outputs/
 *.trace.json
 MUJOCO_LOG.TXT
