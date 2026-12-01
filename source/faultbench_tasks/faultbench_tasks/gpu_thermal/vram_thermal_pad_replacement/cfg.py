@@ -16,8 +16,8 @@ class SimCfg:
     use_mujoco_cpu: bool = True
     solver_iterations: int = 20
     ls_iterations: int = 50
-    nconmax: int = 1000
-    njmax: int = 2000
+    nconmax: int = 2048
+    njmax: int = 4096
 
     @property
     def control_dt(self) -> float:
@@ -51,19 +51,25 @@ class ResetRandomizationCfg:
 
 @dataclass(frozen=True)
 class PeelPhysicsCfg:
-    """Cohesive peel-adhesion force coupling between fresh thermal pad and PET liner.
+    """Per-segment cohesive peel-adhesion coupling for the 4-segment hinged PET liner.
 
-    Gains are bounded strictly within the explicit-Euler stability envelope for
-    ``sim_dt = 1/240 s`` and ``m_liner = 0.004 kg``, ``I_liner = 1.2e-6 kg*m^2``.
+    Gains are bounded inside the explicit-Euler stability envelope for
+    ``sim_dt = 1/240 s`` and ``m_seg = 0.0015 kg``, ``I_seg = 1.5e-7 kg*m^2``.
     """
 
-    adhesion_stiffness_n_per_m: float = 14.0
-    adhesion_damping_ns_per_m: float = 0.14
+    adhesion_stiffness_n_per_m: float = 32.0
+    adhesion_damping_ns_per_m: float = 0.22
     adhesion_rot_stiffness: float = 0.0004
     adhesion_rot_damping: float = 0.000012
-    max_adhesion_force_n: float = 0.55
-    peel_start_sep_m: float = 0.006
-    peel_release_sep_m: float = 0.030
+    max_segment_adhesion_force_n: float = 0.45
+    peel_start_sep_m: float = 0.005
+    peel_release_sep_m: float = 0.024
+    hinge_stiffness: float = 1.2e-3
+    hinge_damping: float = 1.5e-4
+    hinge_armature: float = 8.0e-6
+    pad_compliance_ke: float = 15000.0
+    pad_compliance_kd: float = 120.0
+    pad_compliance_armature: float = 0.20
 
 
 @dataclass(frozen=True)
@@ -73,12 +79,14 @@ class RubricCfg:
     min_coverage_ratio: float = 0.82
     max_xy_error_m: float = 0.0035
     max_yaw_error_rad: float = 0.14  # ~8.0 deg
-    max_z_seating_error_m: float = 0.0020
+    max_tilt_rad: float = 0.087  # ~5.0 deg roll/pitch flatness
+    max_z_seating_error_m: float = 0.0006  # < 1.0 mm min pad thickness (blocks hover & double-stack)
     max_keepout_overhang_ratio: float = 0.01
     min_damaged_pad_clearance_m: float = 0.060
     min_liner_separation_m: float = 0.050
     max_die_contact_force_n: float = 2.0
     max_vrm_contact_force_n: float = 4.0
+    min_seating_force_n: float = 0.05
     max_safe_seating_force_n: float = 25.0
 
 

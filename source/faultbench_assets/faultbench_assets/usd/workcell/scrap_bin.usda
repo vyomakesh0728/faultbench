@@ -46,8 +46,8 @@ def Xform "ScrapBin"
             bindMaterialAs = "weakerThanDescendants"
         )
         double size = 1
-        float3 xformOp:scale = (0.12, 0.09, 0.006)
-        double3 xformOp:translate = (0, 0, 0.003)
+        float3 xformOp:scale = (0.128, 0.096, 0.016)
+        double3 xformOp:translate = (0, 0, 0.008)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
@@ -60,8 +60,8 @@ def Xform "ScrapBin"
             bindMaterialAs = "weakerThanDescendants"
         )
         double size = 1
-        float3 xformOp:scale = (0.12, 0.006, 0.02)
-        double3 xformOp:translate = (0, 0.041999999999999996, 0.016)
+        float3 xformOp:scale = (0.128, 0.006, 0.02)
+        double3 xformOp:translate = (0, 0.045, 0.026)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
@@ -74,8 +74,8 @@ def Xform "ScrapBin"
             bindMaterialAs = "weakerThanDescendants"
         )
         double size = 1
-        float3 xformOp:scale = (0.12, 0.006, 0.02)
-        double3 xformOp:translate = (0, -0.041999999999999996, 0.016)
+        float3 xformOp:scale = (0.128, 0.006, 0.02)
+        double3 xformOp:translate = (0, -0.045, 0.026)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
@@ -88,8 +88,8 @@ def Xform "ScrapBin"
             bindMaterialAs = "weakerThanDescendants"
         )
         double size = 1
-        float3 xformOp:scale = (0.006, 0.078, 0.02)
-        double3 xformOp:translate = (0.056999999999999995, 0, 0.016)
+        float3 xformOp:scale = (0.006, 0.084, 0.02)
+        double3 xformOp:translate = (0.061, 0, 0.026)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
@@ -102,8 +102,8 @@ def Xform "ScrapBin"
             bindMaterialAs = "weakerThanDescendants"
         )
         double size = 1
-        float3 xformOp:scale = (0.006, 0.078, 0.02)
-        double3 xformOp:translate = (-0.056999999999999995, 0, 0.016)
+        float3 xformOp:scale = (0.006, 0.084, 0.02)
+        double3 xformOp:translate = (-0.061, 0, 0.026)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 }

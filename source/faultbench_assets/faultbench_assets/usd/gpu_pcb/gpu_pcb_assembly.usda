@@ -16,10 +16,25 @@ def Xform "GpuPcbAssembly"
             def Shader "PreviewSurface"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.22, 0.24, 0.27)
-                float inputs:metallic = 0.7
+                color3f inputs:diffuseColor = (0.18, 0.2, 0.23)
+                float inputs:metallic = 0.75
                 float inputs:opacity = 1
                 float inputs:roughness = 0.35
+                token outputs:surface
+            }
+        }
+
+        def Material "MachinedRail"
+        {
+            token outputs:surface.connect = </GpuPcbAssembly/Looks/MachinedRail/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.62, 0.65, 0.69)
+                float inputs:metallic = 0.9
+                float inputs:opacity = 1
+                float inputs:roughness = 0.25
                 token outputs:surface
             }
         }
@@ -31,10 +46,40 @@ def Xform "GpuPcbAssembly"
             def Shader "PreviewSurface"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.06, 0.28, 0.14)
-                float inputs:metallic = 0.1
+                color3f inputs:diffuseColor = (0.04, 0.22, 0.11)
+                float inputs:metallic = 0.08
                 float inputs:opacity = 1
-                float inputs:roughness = 0.45
+                float inputs:roughness = 0.42
+                token outputs:surface
+            }
+        }
+
+        def Material "GpuPackageSubstrate"
+        {
+            token outputs:surface.connect = </GpuPcbAssembly/Looks/GpuPackageSubstrate/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.03, 0.3, 0.17)
+                float inputs:metallic = 0.12
+                float inputs:opacity = 1
+                float inputs:roughness = 0.35
+                token outputs:surface
+            }
+        }
+
+        def Material "DieRetentionShim"
+        {
+            token outputs:surface.connect = </GpuPcbAssembly/Looks/DieRetentionShim/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.74, 0.77, 0.8)
+                float inputs:metallic = 0.95
+                float inputs:opacity = 1
+                float inputs:roughness = 0.2
                 token outputs:surface
             }
         }
@@ -46,10 +91,10 @@ def Xform "GpuPcbAssembly"
             def Shader "PreviewSurface"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.14, 0.16, 0.22)
-                float inputs:metallic = 0.9
+                color3f inputs:diffuseColor = (0.12, 0.16, 0.28)
+                float inputs:metallic = 0.95
                 float inputs:opacity = 1
-                float inputs:roughness = 0.12
+                float inputs:roughness = 0.08
                 token outputs:surface
             }
         }
@@ -61,7 +106,22 @@ def Xform "GpuPcbAssembly"
             def Shader "PreviewSurface"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.11, 0.11, 0.12)
+                color3f inputs:diffuseColor = (0.09, 0.09, 0.11)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.52
+                token outputs:surface
+            }
+        }
+
+        def Material "VramPedestalDark"
+        {
+            token outputs:surface.connect = </GpuPcbAssembly/Looks/VramPedestalDark/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.14, 0.15, 0.17)
                 float inputs:metallic = 0
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -69,17 +129,107 @@ def Xform "GpuPcbAssembly"
             }
         }
 
-        def Material "VrmChokeGray"
+        def Material "PcbSilkscreenWhite"
         {
-            token outputs:surface.connect = </GpuPcbAssembly/Looks/VrmChokeGray/PreviewSurface.outputs:surface>
+            token outputs:surface.connect = </GpuPcbAssembly/Looks/PcbSilkscreenWhite/PreviewSurface.outputs:surface>
 
             def Shader "PreviewSurface"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.34, 0.34, 0.36)
-                float inputs:metallic = 0.4
+                color3f inputs:diffuseColor = (0.86, 0.88, 0.88)
+                float inputs:metallic = 0
                 float inputs:opacity = 1
-                float inputs:roughness = 0.5
+                float inputs:roughness = 0.65
+                token outputs:surface
+            }
+        }
+
+        def Material "CopperTrace"
+        {
+            token outputs:surface.connect = </GpuPcbAssembly/Looks/CopperTrace/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.72, 0.48, 0.2)
+                float inputs:metallic = 0.88
+                float inputs:opacity = 1
+                float inputs:roughness = 0.3
+                token outputs:surface
+            }
+        }
+
+        def Material "PcieGoldFinger"
+        {
+            token outputs:surface.connect = </GpuPcbAssembly/Looks/PcieGoldFinger/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.88, 0.71, 0.22)
+                float inputs:metallic = 0.95
+                float inputs:opacity = 1
+                float inputs:roughness = 0.22
+                token outputs:surface
+            }
+        }
+
+        def Material "SmdMlccTan"
+        {
+            token outputs:surface.connect = </GpuPcbAssembly/Looks/SmdMlccTan/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.68, 0.5, 0.28)
+                float inputs:metallic = 0.25
+                float inputs:opacity = 1
+                float inputs:roughness = 0.4
+                token outputs:surface
+            }
+        }
+
+        def Material "VrmFerriteChoke"
+        {
+            token outputs:surface.connect = </GpuPcbAssembly/Looks/VrmFerriteChoke/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.2, 0.21, 0.23)
+                float inputs:metallic = 0.35
+                float inputs:opacity = 1
+                float inputs:roughness = 0.55
+                token outputs:surface
+            }
+        }
+
+        def Material "SolidCapAluminum"
+        {
+            token outputs:surface.connect = </GpuPcbAssembly/Looks/SolidCapAluminum/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.78, 0.8, 0.83)
+                float inputs:metallic = 0.92
+                float inputs:opacity = 1
+                float inputs:roughness = 0.2
+                token outputs:surface
+            }
+        }
+
+        def Material "SolidCapBandBlue"
+        {
+            token outputs:surface.connect = </GpuPcbAssembly/Looks/SolidCapBandBlue/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.15, 0.35, 0.72)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.35
                 token outputs:surface
             }
         }
@@ -91,10 +241,10 @@ def Xform "GpuPcbAssembly"
             def Shader "PreviewSurface"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.76, 0.62, 0.28)
-                float inputs:metallic = 0.85
+                color3f inputs:diffuseColor = (0.78, 0.63, 0.26)
+                float inputs:metallic = 0.88
                 float inputs:opacity = 1
-                float inputs:roughness = 0.3
+                float inputs:roughness = 0.28
                 token outputs:surface
             }
         }
@@ -115,9 +265,9 @@ def Xform "GpuPcbAssembly"
             prepend apiSchemas = ["PhysicsMaterialAPI"]
         )
         {
-            float physics:dynamicFriction = 1.1
+            float physics:dynamicFriction = 1.2
             float physics:restitution = 0.05
-            float physics:staticFriction = 1.25
+            float physics:staticFriction = 1.35
         }
     }
 
@@ -135,6 +285,28 @@ def Xform "GpuPcbAssembly"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
+    def Cube "FixtureRailNorth" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/MachinedRail>
+        double size = 1
+        float3 xformOp:scale = (0.236, 0.006, 0.004)
+        double3 xformOp:translate = (0, 0.077, 0.027999999999999997)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "FixtureRailSouth" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/MachinedRail>
+        double size = 1
+        float3 xformOp:scale = (0.236, 0.006, 0.004)
+        double3 xformOp:translate = (0, -0.077, 0.027999999999999997)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
     def Cube "PcbSubstrate" (
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
@@ -146,6 +318,215 @@ def Xform "GpuPcbAssembly"
         double size = 1
         float3 xformOp:scale = (0.22, 0.14, 0.004)
         double3 xformOp:translate = (0, 0, 0.027999999999999997)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieConnectorTab" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSolderMask>
+        double size = 1
+        float3 xformOp:scale = (0.088, 0.009, 0.0025)
+        double3 xformOp:translate = (-0.018, -0.07350000000000001, 0.0286)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_00" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (-0.058, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_01" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (-0.0533, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_02" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (-0.048600000000000004, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_04" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (-0.0392, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_05" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (-0.0345, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_06" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (-0.0298, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_07" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (-0.025100000000000004, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_08" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (-0.0204, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_09" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (-0.0157, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_10" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (-0.011000000000000003, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_11" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (-0.0063, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_12" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (-0.0015999999999999973, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_13" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (0.0030999999999999986, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_14" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (0.0077999999999999944, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_15" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (0.012500000000000004, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_16" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (0.0172, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "PcieGoldFinger_17" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcieGoldFinger>
+        double size = 1
+        float3 xformOp:scale = (0.0026, 0.0075, 0.0004)
+        double3 xformOp:translate = (0.021899999999999996, -0.0732, 0.0299)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "IoBracketFlange" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/MachinedRail>
+        double size = 1
+        float3 xformOp:scale = (0.003, 0.126, 0.014)
+        double3 xformOp:translate = (-0.1115, 0, 0.034999999999999996)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
@@ -205,6 +586,61 @@ def Xform "GpuPcbAssembly"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
+    def Cube "GpuBgaSubstrate" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/GpuPackageSubstrate>
+        double size = 1
+        float3 xformOp:scale = (0.048, 0.048, 0.004)
+        double3 xformOp:translate = (0, 0, 0.032)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieShimN" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/DieRetentionShim>
+        double size = 1
+        float3 xformOp:scale = (0.044, 0.003, 0.009)
+        double3 xformOp:translate = (0, 0.020499999999999997, 0.0385)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieShimS" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/DieRetentionShim>
+        double size = 1
+        float3 xformOp:scale = (0.044, 0.003, 0.009)
+        double3 xformOp:translate = (0, -0.020499999999999997, 0.0385)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieShimW" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/DieRetentionShim>
+        double size = 1
+        float3 xformOp:scale = (0.003, 0.038, 0.009)
+        double3 xformOp:translate = (-0.020499999999999997, 0, 0.0385)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieShimE" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/DieRetentionShim>
+        double size = 1
+        float3 xformOp:scale = (0.003, 0.038, 0.009)
+        double3 xformOp:translate = (0.020499999999999997, 0, 0.0385)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
     def Cube "GpuDie" (
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
@@ -219,11 +655,341 @@ def Xform "GpuPcbAssembly"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
+    def Cube "DieMlccN_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (-0.015, 0.0255, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccS_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (-0.015, -0.0255, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccW_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (-0.0255, -0.015, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccE_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (0.0255, -0.015, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccN_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (-0.004999999999999999, 0.0255, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccS_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (-0.004999999999999999, -0.0255, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccW_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (-0.0255, -0.004999999999999999, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccE_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (0.0255, -0.004999999999999999, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccN_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (0.005000000000000001, 0.0255, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccS_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (0.005000000000000001, -0.0255, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccW_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (-0.0255, 0.005000000000000001, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccE_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (0.0255, 0.005000000000000001, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccN_3" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (0.015, 0.0255, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccS_3" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (0.015, -0.0255, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccW_3" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (-0.0255, 0.015, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "DieMlccE_3" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SmdMlccTan>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0018, 0.0014)
+        double3 xformOp:translate = (0.0255, 0.015, 0.030699999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusWest_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.036, 0.001, 0.0003)
+        double3 xformOp:translate = (-0.036, -0.008, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusEast_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.036, 0.001, 0.0003)
+        double3 xformOp:translate = (0.036, -0.008, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusWest_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.036, 0.001, 0.0003)
+        double3 xformOp:translate = (-0.036, -0.003, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusEast_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.036, 0.001, 0.0003)
+        double3 xformOp:translate = (0.036, -0.003, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusWest_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.036, 0.001, 0.0003)
+        double3 xformOp:translate = (-0.036, 0.003, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusEast_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.036, 0.001, 0.0003)
+        double3 xformOp:translate = (0.036, 0.003, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusWest_3" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.036, 0.001, 0.0003)
+        double3 xformOp:translate = (-0.036, 0.008, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusEast_3" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.036, 0.001, 0.0003)
+        double3 xformOp:translate = (0.036, 0.008, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusNorth_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.001, 0.022, 0.0003)
+        double3 xformOp:translate = (-0.006, 0.031, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusSouth_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.001, 0.022, 0.0003)
+        double3 xformOp:translate = (-0.006, -0.031, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusNorth_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.001, 0.022, 0.0003)
+        double3 xformOp:translate = (0, 0.031, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusSouth_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.001, 0.022, 0.0003)
+        double3 xformOp:translate = (0, -0.031, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusNorth_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.001, 0.022, 0.0003)
+        double3 xformOp:translate = (0.006, 0.031, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "TraceBusSouth_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/CopperTrace>
+        double size = 1
+        float3 xformOp:scale = (0.001, 0.022, 0.0003)
+        double3 xformOp:translate = (0.006, -0.031, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
     def Cube "vram_west" (
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </GpuPcbAssembly/Looks/VramEpoxyPackage>
+        rel material:binding = </GpuPcbAssembly/Looks/VramPedestalDark>
         rel material:binding:physics = </GpuPcbAssembly/PhysicsMaterials/VramEpoxyMat> (
             bindMaterialAs = "weakerThanDescendants"
         )
@@ -237,10 +1003,54 @@ def Xform "GpuPcbAssembly"
         prepend apiSchemas = ["MaterialBindingAPI"]
     )
     {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSilkscreenWhite>
+        double size = 1
+        float3 xformOp:scale = (0.034, 0.024, 0.0004)
+        double3 xformOp:translate = (-0.062, 0, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "vram_west_gddr6x_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
         rel material:binding = </GpuPcbAssembly/Looks/VramEpoxyPackage>
         double size = 1
-        float3 xformOp:scale = (0.032, 0.022, 0.0005)
-        double3 xformOp:translate = (-0.062, 0, 0.03025)
+        float3 xformOp:scale = (0.0138, 0.0196, 0.0024)
+        double3 xformOp:translate = (-0.0698, 0, 0.0447)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "vram_west_pin1_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSilkscreenWhite>
+        double size = 1
+        float3 xformOp:scale = (0.0018, 0.0018, 0.0004)
+        double3 xformOp:translate = (-0.0744, -0.0072, 0.04605)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "vram_west_gddr6x_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VramEpoxyPackage>
+        double size = 1
+        float3 xformOp:scale = (0.0138, 0.0196, 0.0024)
+        double3 xformOp:translate = (-0.0542, 0, 0.0447)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "vram_west_pin1_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSilkscreenWhite>
+        double size = 1
+        float3 xformOp:scale = (0.0018, 0.0018, 0.0004)
+        double3 xformOp:translate = (-0.0588, -0.0072, 0.04605)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
@@ -248,7 +1058,7 @@ def Xform "GpuPcbAssembly"
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </GpuPcbAssembly/Looks/VramEpoxyPackage>
+        rel material:binding = </GpuPcbAssembly/Looks/VramPedestalDark>
         rel material:binding:physics = </GpuPcbAssembly/PhysicsMaterials/VramEpoxyMat> (
             bindMaterialAs = "weakerThanDescendants"
         )
@@ -262,10 +1072,54 @@ def Xform "GpuPcbAssembly"
         prepend apiSchemas = ["MaterialBindingAPI"]
     )
     {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSilkscreenWhite>
+        double size = 1
+        float3 xformOp:scale = (0.034, 0.024, 0.0004)
+        double3 xformOp:translate = (0.062, 0, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "vram_east_gddr6x_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
         rel material:binding = </GpuPcbAssembly/Looks/VramEpoxyPackage>
         double size = 1
-        float3 xformOp:scale = (0.032, 0.022, 0.0005)
-        double3 xformOp:translate = (0.062, 0, 0.03025)
+        float3 xformOp:scale = (0.0138, 0.0196, 0.0024)
+        double3 xformOp:translate = (0.0542, 0, 0.0447)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "vram_east_pin1_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSilkscreenWhite>
+        double size = 1
+        float3 xformOp:scale = (0.0018, 0.0018, 0.0004)
+        double3 xformOp:translate = (0.0496, -0.0072, 0.04605)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "vram_east_gddr6x_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VramEpoxyPackage>
+        double size = 1
+        float3 xformOp:scale = (0.0138, 0.0196, 0.0024)
+        double3 xformOp:translate = (0.0698, 0, 0.0447)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "vram_east_pin1_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSilkscreenWhite>
+        double size = 1
+        float3 xformOp:scale = (0.0018, 0.0018, 0.0004)
+        double3 xformOp:translate = (0.0652, -0.0072, 0.04605)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
@@ -273,7 +1127,7 @@ def Xform "GpuPcbAssembly"
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </GpuPcbAssembly/Looks/VramEpoxyPackage>
+        rel material:binding = </GpuPcbAssembly/Looks/VramPedestalDark>
         rel material:binding:physics = </GpuPcbAssembly/PhysicsMaterials/VramEpoxyMat> (
             bindMaterialAs = "weakerThanDescendants"
         )
@@ -288,11 +1142,59 @@ def Xform "GpuPcbAssembly"
         prepend apiSchemas = ["MaterialBindingAPI"]
     )
     {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSilkscreenWhite>
+        double size = 1
+        float xformOp:rotateZ = 90
+        float3 xformOp:scale = (0.034, 0.024, 0.0004)
+        double3 xformOp:translate = (0, 0.05, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ", "xformOp:scale"]
+    }
+
+    def Cube "vram_north_gddr6x_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
         rel material:binding = </GpuPcbAssembly/Looks/VramEpoxyPackage>
         double size = 1
         float xformOp:rotateZ = 90
-        float3 xformOp:scale = (0.032, 0.022, 0.0005)
-        double3 xformOp:translate = (0, 0.05, 0.03025)
+        float3 xformOp:scale = (0.0138, 0.0196, 0.0024)
+        double3 xformOp:translate = (-4.776122516674677e-19, 0.0422, 0.0447)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ", "xformOp:scale"]
+    }
+
+    def Cube "vram_north_pin1_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSilkscreenWhite>
+        double size = 1
+        float xformOp:rotateZ = 90
+        float3 xformOp:scale = (0.0018, 0.0018, 0.0004)
+        double3 xformOp:translate = (0.007199999999999999, 0.0376, 0.04605)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ", "xformOp:scale"]
+    }
+
+    def Cube "vram_north_gddr6x_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VramEpoxyPackage>
+        double size = 1
+        float xformOp:rotateZ = 90
+        float3 xformOp:scale = (0.0138, 0.0196, 0.0024)
+        double3 xformOp:translate = (4.776122516674677e-19, 0.057800000000000004, 0.0447)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ", "xformOp:scale"]
+    }
+
+    def Cube "vram_north_pin1_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSilkscreenWhite>
+        double size = 1
+        float xformOp:rotateZ = 90
+        float3 xformOp:scale = (0.0018, 0.0018, 0.0004)
+        double3 xformOp:translate = (0.0072, 0.053200000000000004, 0.04605)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ", "xformOp:scale"]
     }
 
@@ -300,7 +1202,7 @@ def Xform "GpuPcbAssembly"
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </GpuPcbAssembly/Looks/VramEpoxyPackage>
+        rel material:binding = </GpuPcbAssembly/Looks/VramPedestalDark>
         rel material:binding:physics = </GpuPcbAssembly/PhysicsMaterials/VramEpoxyMat> (
             bindMaterialAs = "weakerThanDescendants"
         )
@@ -315,11 +1217,59 @@ def Xform "GpuPcbAssembly"
         prepend apiSchemas = ["MaterialBindingAPI"]
     )
     {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSilkscreenWhite>
+        double size = 1
+        float xformOp:rotateZ = 90
+        float3 xformOp:scale = (0.034, 0.024, 0.0004)
+        double3 xformOp:translate = (0, -0.05, 0.030199999999999998)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ", "xformOp:scale"]
+    }
+
+    def Cube "vram_south_gddr6x_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
         rel material:binding = </GpuPcbAssembly/Looks/VramEpoxyPackage>
         double size = 1
         float xformOp:rotateZ = 90
-        float3 xformOp:scale = (0.032, 0.022, 0.0005)
-        double3 xformOp:translate = (0, -0.05, 0.03025)
+        float3 xformOp:scale = (0.0138, 0.0196, 0.0024)
+        double3 xformOp:translate = (-4.776122516674677e-19, -0.057800000000000004, 0.0447)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ", "xformOp:scale"]
+    }
+
+    def Cube "vram_south_pin1_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSilkscreenWhite>
+        double size = 1
+        float xformOp:rotateZ = 90
+        float3 xformOp:scale = (0.0018, 0.0018, 0.0004)
+        double3 xformOp:translate = (0.007199999999999999, -0.062400000000000004, 0.04605)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ", "xformOp:scale"]
+    }
+
+    def Cube "vram_south_gddr6x_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VramEpoxyPackage>
+        double size = 1
+        float xformOp:rotateZ = 90
+        float3 xformOp:scale = (0.0138, 0.0196, 0.0024)
+        double3 xformOp:translate = (4.776122516674677e-19, -0.0422, 0.0447)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ", "xformOp:scale"]
+    }
+
+    def Cube "vram_south_pin1_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/PcbSilkscreenWhite>
+        double size = 1
+        float xformOp:rotateZ = 90
+        float3 xformOp:scale = (0.0018, 0.0018, 0.0004)
+        double3 xformOp:translate = (0.0072, -0.0468, 0.04605)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ", "xformOp:scale"]
     }
 
@@ -327,13 +1277,183 @@ def Xform "GpuPcbAssembly"
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </GpuPcbAssembly/Looks/VrmChokeGray>
         rel material:binding:physics = </GpuPcbAssembly/PhysicsMaterials/PcbStaticMat> (
             bindMaterialAs = "weakerThanDescendants"
         )
+        uniform token purpose = "guide"
         double size = 1
         float3 xformOp:scale = (0.014, 0.088, 0.014)
         double3 xformOp:translate = (-0.095, 0, 0.037)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "VrmBankWest_Choke_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VrmFerriteChoke>
+        double size = 1
+        float3 xformOp:scale = (0.0085, 0.0095, 0.0085)
+        double3 xformOp:translate = (-0.0925, -0.036, 0.03425)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cylinder "VrmBankWest_CapCan_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform token axis = "Z"
+        double height = 0.012
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapAluminum>
+        double radius = 0.0036
+        double3 xformOp:translate = (-0.0995, -0.036, 0.036)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Cube "VrmBankWest_CapStripe_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapBandBlue>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0062, 0.0004)
+        double3 xformOp:translate = (-0.0995, -0.036, 0.0421)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "VrmBankWest_Choke_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VrmFerriteChoke>
+        double size = 1
+        float3 xformOp:scale = (0.0085, 0.0095, 0.0085)
+        double3 xformOp:translate = (-0.0925, -0.018, 0.03425)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cylinder "VrmBankWest_CapCan_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform token axis = "Z"
+        double height = 0.012
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapAluminum>
+        double radius = 0.0036
+        double3 xformOp:translate = (-0.0995, -0.018, 0.036)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Cube "VrmBankWest_CapStripe_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapBandBlue>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0062, 0.0004)
+        double3 xformOp:translate = (-0.0995, -0.018, 0.0421)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "VrmBankWest_Choke_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VrmFerriteChoke>
+        double size = 1
+        float3 xformOp:scale = (0.0085, 0.0095, 0.0085)
+        double3 xformOp:translate = (-0.0925, 0, 0.03425)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cylinder "VrmBankWest_CapCan_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform token axis = "Z"
+        double height = 0.012
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapAluminum>
+        double radius = 0.0036
+        double3 xformOp:translate = (-0.0995, 0, 0.036)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Cube "VrmBankWest_CapStripe_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapBandBlue>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0062, 0.0004)
+        double3 xformOp:translate = (-0.0995, 0, 0.0421)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "VrmBankWest_Choke_3" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VrmFerriteChoke>
+        double size = 1
+        float3 xformOp:scale = (0.0085, 0.0095, 0.0085)
+        double3 xformOp:translate = (-0.0925, 0.017999999999999995, 0.03425)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cylinder "VrmBankWest_CapCan_3" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform token axis = "Z"
+        double height = 0.012
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapAluminum>
+        double radius = 0.0036
+        double3 xformOp:translate = (-0.0995, 0.017999999999999995, 0.036)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Cube "VrmBankWest_CapStripe_3" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapBandBlue>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0062, 0.0004)
+        double3 xformOp:translate = (-0.0995, 0.017999999999999995, 0.0421)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "VrmBankWest_Choke_4" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VrmFerriteChoke>
+        double size = 1
+        float3 xformOp:scale = (0.0085, 0.0095, 0.0085)
+        double3 xformOp:translate = (-0.0925, 0.036, 0.03425)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cylinder "VrmBankWest_CapCan_4" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform token axis = "Z"
+        double height = 0.012
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapAluminum>
+        double radius = 0.0036
+        double3 xformOp:translate = (-0.0995, 0.036, 0.036)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Cube "VrmBankWest_CapStripe_4" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapBandBlue>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0062, 0.0004)
+        double3 xformOp:translate = (-0.0995, 0.036, 0.0421)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
@@ -341,13 +1461,183 @@ def Xform "GpuPcbAssembly"
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </GpuPcbAssembly/Looks/VrmChokeGray>
         rel material:binding:physics = </GpuPcbAssembly/PhysicsMaterials/PcbStaticMat> (
             bindMaterialAs = "weakerThanDescendants"
         )
+        uniform token purpose = "guide"
         double size = 1
         float3 xformOp:scale = (0.014, 0.088, 0.014)
         double3 xformOp:translate = (0.095, 0, 0.037)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "VrmBankEast_Choke_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VrmFerriteChoke>
+        double size = 1
+        float3 xformOp:scale = (0.0085, 0.0095, 0.0085)
+        double3 xformOp:translate = (0.0925, -0.036, 0.03425)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cylinder "VrmBankEast_CapCan_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform token axis = "Z"
+        double height = 0.012
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapAluminum>
+        double radius = 0.0036
+        double3 xformOp:translate = (0.0995, -0.036, 0.036)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Cube "VrmBankEast_CapStripe_0" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapBandBlue>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0062, 0.0004)
+        double3 xformOp:translate = (0.0995, -0.036, 0.0421)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "VrmBankEast_Choke_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VrmFerriteChoke>
+        double size = 1
+        float3 xformOp:scale = (0.0085, 0.0095, 0.0085)
+        double3 xformOp:translate = (0.0925, -0.018, 0.03425)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cylinder "VrmBankEast_CapCan_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform token axis = "Z"
+        double height = 0.012
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapAluminum>
+        double radius = 0.0036
+        double3 xformOp:translate = (0.0995, -0.018, 0.036)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Cube "VrmBankEast_CapStripe_1" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapBandBlue>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0062, 0.0004)
+        double3 xformOp:translate = (0.0995, -0.018, 0.0421)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "VrmBankEast_Choke_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VrmFerriteChoke>
+        double size = 1
+        float3 xformOp:scale = (0.0085, 0.0095, 0.0085)
+        double3 xformOp:translate = (0.0925, 0, 0.03425)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cylinder "VrmBankEast_CapCan_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform token axis = "Z"
+        double height = 0.012
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapAluminum>
+        double radius = 0.0036
+        double3 xformOp:translate = (0.0995, 0, 0.036)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Cube "VrmBankEast_CapStripe_2" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapBandBlue>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0062, 0.0004)
+        double3 xformOp:translate = (0.0995, 0, 0.0421)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "VrmBankEast_Choke_3" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VrmFerriteChoke>
+        double size = 1
+        float3 xformOp:scale = (0.0085, 0.0095, 0.0085)
+        double3 xformOp:translate = (0.0925, 0.017999999999999995, 0.03425)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cylinder "VrmBankEast_CapCan_3" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform token axis = "Z"
+        double height = 0.012
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapAluminum>
+        double radius = 0.0036
+        double3 xformOp:translate = (0.0995, 0.017999999999999995, 0.036)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Cube "VrmBankEast_CapStripe_3" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapBandBlue>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0062, 0.0004)
+        double3 xformOp:translate = (0.0995, 0.017999999999999995, 0.0421)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cube "VrmBankEast_Choke_4" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/VrmFerriteChoke>
+        double size = 1
+        float3 xformOp:scale = (0.0085, 0.0095, 0.0085)
+        double3 xformOp:translate = (0.0925, 0.036, 0.03425)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cylinder "VrmBankEast_CapCan_4" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform token axis = "Z"
+        double height = 0.012
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapAluminum>
+        double radius = 0.0036
+        double3 xformOp:translate = (0.0995, 0.036, 0.036)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Cube "VrmBankEast_CapStripe_4" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </GpuPcbAssembly/Looks/SolidCapBandBlue>
+        double size = 1
+        float3 xformOp:scale = (0.0032, 0.0062, 0.0004)
+        double3 xformOp:translate = (0.0995, 0.036, 0.0421)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 }

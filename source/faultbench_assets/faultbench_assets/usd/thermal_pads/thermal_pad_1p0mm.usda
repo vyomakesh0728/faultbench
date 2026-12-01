@@ -22,7 +22,7 @@ def Xform "ThermalPad_1p0mm" (
             def Shader "PreviewSurface"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.25, 0.65, 0.88)
+                color3f inputs:diffuseColor = (0.16, 0.72, 0.96)
                 float inputs:metallic = 0
                 float inputs:opacity = 1
                 float inputs:roughness = 0.6

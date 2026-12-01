@@ -88,7 +88,15 @@ def main_replay(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--video-views",
         default="split",
-        help="Camera views: 'split' (wide+closeup), 'wide', 'closeup', or comma-separated preset names.",
+        help=(
+            "Camera views: 'split' (wide+closeup), 'phase_split' (wide+phase_closeup), "
+            "'wide', 'closeup', 'phase_closeup', or comma-separated preset names."
+        ),
+    )
+    parser.add_argument(
+        "--no-annotate",
+        action="store_true",
+        help="Disable minimal state-driven HUD overlays on recorded MP4 frames.",
     )
     parser.add_argument(
         "--video-fps",
@@ -119,6 +127,7 @@ def main_replay(argv: list[str] | None = None) -> int:
                 width=w,
                 height=h,
                 fps=args.video_fps,
+                annotate=not args.no_annotate,
             )
         )
 

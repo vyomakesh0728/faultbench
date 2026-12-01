@@ -34,11 +34,11 @@ from faultbench_assets.usd_writer import (
 # Nominal thermal pad XY dimensions matching one dual-IC GDDR6X VRAM bank [m]
 PAD_FOOTPRINT_XY: tuple[float, float] = (0.030, 0.022)
 
-# Color-coded thickness variants (standard electronics repair visual differentiation)
+# Color-coded thickness variants (high-contrast silicone colors distinct from dark VRAM ICs)
 THICKNESS_VISUALS: dict[str, tuple[float, tuple[float, float, float]]] = {
-    "1p0mm": (0.0010, (0.25, 0.65, 0.88)),  # Cyan-blue 1.0 mm
-    "1p5mm": (0.0015, (0.48, 0.56, 0.66)),  # Slate-gray 1.5 mm
-    "2p0mm": (0.0020, (0.86, 0.44, 0.60)),  # Rose-pink 2.0 mm
+    "1p0mm": (0.0010, (0.16, 0.72, 0.96)),  # Bright cyan-blue 1.0 mm
+    "1p5mm": (0.0015, (0.20, 0.82, 0.62)),  # Vivid mint-teal 1.5 mm
+    "2p0mm": (0.0020, (0.94, 0.38, 0.56)),  # Coral-pink 2.0 mm
 }
 
 
@@ -96,11 +96,15 @@ class PeelAnvilSpec:
 
 @dataclass(frozen=True)
 class ScrapBinSpec:
-    """ESD scrap tray for discarded damaged pads and peeled release liners."""
+    """ESD scrap tray for discarded damaged pads and peeled release liners.
 
-    outer_size: tuple[float, float, float] = (0.120, 0.090, 0.026)
+    Uses a solid 16 mm floor so thin 1-2 mm pads and liners dropped from
+    release height settle cleanly on top without floor tunneling.
+    """
+
+    outer_size: tuple[float, float, float] = (0.128, 0.096, 0.036)
     wall_thickness: float = 0.006
-    floor_thickness: float = 0.006
+    floor_thickness: float = 0.016
 
     @property
     def inner_floor_z(self) -> float:
@@ -386,7 +390,7 @@ def build_damaged_pad_usd(output_path: Path, variant: str) -> Path:
             size_xyz=size_xyz,
             center_xyz=center_xyz,
             collider=True,
-            visual_mat=vis,
+            visible=False,
             physics_mat=phys,
         )
     return save_stage(stage)

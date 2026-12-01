@@ -121,6 +121,7 @@ def add_box_prim(
     center_xyz: Sequence[float] = (0.0, 0.0, 0.0),
     yaw_rad: float = 0.0,
     collider: bool = True,
+    visible: bool = True,
     visual_mat: UsdShade.Material | None = None,
     physics_mat: UsdShade.Material | None = None,
 ) -> UsdGeom.Cube:
@@ -135,10 +136,39 @@ def add_box_prim(
         xformable.AddRotateZOp().Set(float(np.degrees(yaw_rad)))
     sx, sy, sz = (float(size_xyz[0]), float(size_xyz[1]), float(size_xyz[2]))
     xformable.AddScaleOp().Set(Gf.Vec3f(sx, sy, sz))
+    if not visible:
+        UsdGeom.Imageable(cube.GetPrim()).CreatePurposeAttr(UsdGeom.Tokens.guide)
     if collider:
         UsdPhysics.CollisionAPI.Apply(cube.GetPrim())
-    bind_materials(cube.GetPrim(), visual_mat=visual_mat, physics_mat=physics_mat)
+    bind_materials(cube.GetPrim(), visual_mat=visual_mat if visible else None, physics_mat=physics_mat)
     return cube
+
+
+def add_cylinder_prim(
+    stage: Usd.Stage,
+    path: str,
+    radius: float,
+    height: float,
+    center_xyz: Sequence[float] = (0.0, 0.0, 0.0),
+    collider: bool = False,
+    visible: bool = True,
+    visual_mat: UsdShade.Material | None = None,
+    physics_mat: UsdShade.Material | None = None,
+) -> UsdGeom.Cylinder:
+    """Author a Z-aligned cylinder prim (e.g., solid-state VRM capacitors, standoffs)."""
+    cyl = UsdGeom.Cylinder.Define(stage, path)
+    cyl.CreateAxisAttr(UsdGeom.Tokens.z)
+    cyl.CreateRadiusAttr(float(radius))
+    cyl.CreateHeightAttr(float(height))
+    cx, cy, cz = (float(center_xyz[0]), float(center_xyz[1]), float(center_xyz[2]))
+    if cx != 0.0 or cy != 0.0 or cz != 0.0:
+        UsdGeom.Xformable(cyl.GetPrim()).AddTranslateOp().Set(Gf.Vec3d(cx, cy, cz))
+    if not visible:
+        UsdGeom.Imageable(cyl.GetPrim()).CreatePurposeAttr(UsdGeom.Tokens.guide)
+    if collider:
+        UsdPhysics.CollisionAPI.Apply(cyl.GetPrim())
+    bind_materials(cyl.GetPrim(), visual_mat=visual_mat if visible else None, physics_mat=physics_mat)
+    return cyl
 
 
 def add_trimesh_prim(

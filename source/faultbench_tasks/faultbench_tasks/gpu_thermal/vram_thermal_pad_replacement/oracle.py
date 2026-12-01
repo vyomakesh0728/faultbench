@@ -59,9 +59,9 @@ class _ArmWaypoint:
 _TCP_Z_OFFSET_PAD = 0.0065
 _TCP_Z_OFFSET_TAB = 0.0065
 _GRIP_OPEN = 0.032
-_GRIP_DAMAGED = 0.0035
+_GRIP_DAMAGED = 0.0065    # gentle 2.5-3.5 mm over-closure on 18-22 mm damaged pads (no thin-wafer ejection)
 _GRIP_FRESH_PAD = 0.0078  # clamps 22 mm pad firmly while finger gap stops at ~21.6 mm (clear of 14 mm liner)
-_GRIP_PULL_TAB = 0.0030   # clamps 14 mm release liner pull-tab firmly
+_GRIP_PULL_TAB = 0.0036   # calibrated 2.7 mm over-closure on 12.6 mm textured pull-tab
 
 
 class DualFR3OraclePolicy:
@@ -145,10 +145,10 @@ class DualFR3OraclePolicy:
                     _ArmWaypoint("REMOVE_SETTLE", (dmg_x, dmg_y, dmg_grip_z), dmg_yaw, _GRIP_OPEN, None, math.pi, _GRIP_OPEN, 8),
                     _ArmWaypoint("REMOVE_GRASP", (dmg_x, dmg_y, dmg_grip_z), dmg_yaw, _GRIP_DAMAGED, None, math.pi, _GRIP_OPEN, 14),
                     _ArmWaypoint("REMOVE_HOLD", (dmg_x, dmg_y, dmg_grip_z), dmg_yaw, _GRIP_DAMAGED, None, math.pi, _GRIP_OPEN, 10),
-                    _ArmWaypoint("REMOVE_LIFT", (dmg_x, dmg_y, dmg_grip_z + 0.095), dmg_yaw, _GRIP_DAMAGED, None, math.pi, _GRIP_OPEN, 16),
-                    _ArmWaypoint("REMOVE_TO_SCRAP", (scrap_x - 0.015, scrap_y, 0.110), 0.0, _GRIP_DAMAGED, None, math.pi, _GRIP_OPEN, 20),
-                    _ArmWaypoint("REMOVE_LOWER_SCRAP", (scrap_x - 0.015, scrap_y, 0.055), 0.0, _GRIP_DAMAGED, None, math.pi, _GRIP_OPEN, 12),
-                    _ArmWaypoint("REMOVE_RELEASE", (scrap_x - 0.015, scrap_y, 0.055), 0.0, _GRIP_OPEN, None, math.pi, _GRIP_OPEN, 12),
+                    _ArmWaypoint("REMOVE_LIFT", (dmg_x, dmg_y, dmg_grip_z + 0.095), dmg_yaw, _GRIP_DAMAGED, None, math.pi, _GRIP_OPEN, 20),
+                    _ArmWaypoint("REMOVE_TO_SCRAP", (scrap_x - 0.015, scrap_y, 0.115), 0.0, _GRIP_DAMAGED, None, math.pi, _GRIP_OPEN, 32),
+                    _ArmWaypoint("REMOVE_LOWER_SCRAP", (scrap_x - 0.015, scrap_y, 0.062), 0.0, _GRIP_DAMAGED, None, math.pi, _GRIP_OPEN, 14),
+                    _ArmWaypoint("REMOVE_RELEASE", (scrap_x - 0.015, scrap_y, 0.062), 0.0, _GRIP_OPEN, None, math.pi, _GRIP_OPEN, 12),
                     _ArmWaypoint("REMOVE_RETRACT", (scrap_x - 0.015, scrap_y, 0.130), 0.0, _GRIP_OPEN, None, math.pi, _GRIP_OPEN, 12),
                 ]
             )
@@ -170,7 +170,8 @@ class DualFR3OraclePolicy:
         # Stage 3: Bimanual protective release-liner film peeling at the peel anvil
         if self._failure_mode != FailureMode.UNPEELED_FILM:
             pad_anvil_z = anvil_z + 0.5 * pad_t + _TCP_Z_OFFSET_PAD + 0.0008
-            tab_x = anvil_x + RELEASE_LINER_SPEC.tab_grasp_offset_x
+            # Grasp 16 mm deeper along the pull-tab (25 mm jaw engagement, >43 mm clear of left palm)
+            tab_x = anvil_x + RELEASE_LINER_SPEC.tab_grasp_offset_x - 0.016
             tab_z = anvil_z + pad_t + 0.5 * RELEASE_LINER_SPEC.tab_grip_thickness_z + _TCP_Z_OFFSET_TAB
             r_tilt = 0.58  # +33 deg pitch tilts Right FR3 wrist cleanly toward +X (>130 mm clearance)
             l_tilt = 0.0   # Keep Left FR3 vertical so pad stays centered in jaws with zero tilt slip
@@ -185,11 +186,13 @@ class DualFR3OraclePolicy:
                     _ArmWaypoint("PEEL_RIGHT_SETTLE", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (tab_x, anvil_y, tab_z), math.pi, _GRIP_OPEN, 8, left_pitch=l_tilt, right_pitch=r_tilt),
                     _ArmWaypoint("PEEL_RIGHT_GRASP_TAB", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (tab_x, anvil_y, tab_z), math.pi, _GRIP_PULL_TAB, 14, left_pitch=l_tilt, right_pitch=r_tilt),
                     _ArmWaypoint("PEEL_RIGHT_HOLD_TAB", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (tab_x, anvil_y, tab_z), math.pi, _GRIP_PULL_TAB, 10, left_pitch=l_tilt, right_pitch=r_tilt),
-                    _ArmWaypoint("PEEL_RIGHT_PULL_START", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (tab_x + 0.035, anvil_y, tab_z + 0.040), math.pi, _GRIP_PULL_TAB, 18, left_pitch=l_tilt, right_pitch=r_tilt),
-                    _ArmWaypoint("PEEL_RIGHT_PULL_CLEAR", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (tab_x + 0.105, anvil_y, tab_z + 0.115), math.pi, _GRIP_PULL_TAB, 18, left_pitch=l_tilt, right_pitch=r_tilt),
-                    _ArmWaypoint("PEEL_RIGHT_TO_SCRAP", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (scrap_x + 0.055, scrap_y, 0.125), math.pi, _GRIP_PULL_TAB, 20, left_pitch=l_tilt, right_pitch=r_tilt),
-                    _ArmWaypoint("PEEL_RIGHT_RELEASE", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (scrap_x + 0.055, scrap_y, 0.080), math.pi, _GRIP_OPEN, 14, left_pitch=l_tilt, right_pitch=r_tilt),
-                    _ArmWaypoint("PEEL_RIGHT_RETRACT", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (scrap_x + 0.155, scrap_y, 0.250), math.pi, _GRIP_OPEN, 16, left_pitch=l_tilt, right_pitch=r_tilt),
+                    _ArmWaypoint("PEEL_RIGHT_PULL_START", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (tab_x + 0.025, anvil_y, tab_z + 0.042), math.pi, _GRIP_PULL_TAB, 24, left_pitch=l_tilt, right_pitch=r_tilt),
+                    _ArmWaypoint("PEEL_RIGHT_PULL_CLEAR", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (tab_x + 0.075, anvil_y, tab_z + 0.105), math.pi, _GRIP_PULL_TAB, 26, left_pitch=l_tilt, right_pitch=r_tilt),
+                    _ArmWaypoint("PEEL_RIGHT_CLEAR_Y", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (tab_x + 0.075, scrap_y, 0.175), math.pi, _GRIP_PULL_TAB, 22, left_pitch=l_tilt, right_pitch=r_tilt),
+                    _ArmWaypoint("PEEL_RIGHT_TO_SCRAP", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (scrap_x + 0.048, scrap_y, 0.130), math.pi, _GRIP_PULL_TAB, 22, left_pitch=l_tilt, right_pitch=r_tilt),
+                    _ArmWaypoint("PEEL_RIGHT_LOWER_SCRAP", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (scrap_x + 0.048, scrap_y, 0.078), math.pi, _GRIP_PULL_TAB, 14, left_pitch=l_tilt, right_pitch=r_tilt),
+                    _ArmWaypoint("PEEL_RIGHT_RELEASE", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (scrap_x + 0.048, scrap_y, 0.078), math.pi, _GRIP_OPEN, 14, left_pitch=l_tilt, right_pitch=r_tilt),
+                    _ArmWaypoint("PEEL_RIGHT_RETRACT", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, (scrap_x + 0.145, scrap_y, 0.240), math.pi, _GRIP_OPEN, 16, left_pitch=l_tilt, right_pitch=r_tilt),
                     _ArmWaypoint("PEEL_RIGHT_HOME", (anvil_x, anvil_y, pad_anvil_z), 0.0, _GRIP_FRESH_PAD, None, math.pi, _GRIP_OPEN, 18, left_pitch=l_tilt),
                     _ArmWaypoint("PEEL_LEFT_LIFT", (anvil_x, anvil_y, pad_anvil_z + 0.085), 0.0, _GRIP_FRESH_PAD, None, math.pi, _GRIP_OPEN, 16, left_pitch=0.0),
                 ]
@@ -209,7 +212,7 @@ class DualFR3OraclePolicy:
                 _ArmWaypoint("PLACE_APPROACH", (place_x, place_y, seat_z + 0.085), place_yaw, _GRIP_FRESH_PAD, None, math.pi, _GRIP_OPEN, 24),
                 _ArmWaypoint("PLACE_SETTLE_ABOVE", (place_x, place_y, seat_z + 0.085), place_yaw, _GRIP_FRESH_PAD, None, math.pi, _GRIP_OPEN, 8),
                 _ArmWaypoint("PLACE_ALIGN_DESCEND", (place_x, place_y, seat_z + 0.005), place_yaw, _GRIP_FRESH_PAD, None, math.pi, _GRIP_OPEN, 16),
-                _ArmWaypoint("PLACE_COMPLIANT_SEAT", (place_x, place_y, seat_z + 0.0005), place_yaw, _GRIP_FRESH_PAD, None, math.pi, _GRIP_OPEN, 16),
+                _ArmWaypoint("PLACE_COMPLIANT_SEAT", (place_x, place_y, seat_z - 0.0008), place_yaw, _GRIP_FRESH_PAD, None, math.pi, _GRIP_OPEN, 16),
                 _ArmWaypoint("PLACE_RELEASE", (place_x, place_y, seat_z + 0.0010), place_yaw, _GRIP_OPEN, None, math.pi, _GRIP_OPEN, 14),
                 _ArmWaypoint("PLACE_RETRACT", (place_x, place_y, seat_z + 0.095), place_yaw, _GRIP_OPEN, None, math.pi, _GRIP_OPEN, 16),
                 _ArmWaypoint("HOME", None, 0.0, _GRIP_OPEN, None, math.pi, _GRIP_OPEN, 18),

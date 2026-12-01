@@ -10,12 +10,16 @@ from faultbench_tasks.gpu_thermal.vram_thermal_pad_replacement.cfg import (
 )
 from faultbench_tasks.gpu_thermal.vram_thermal_pad_replacement.domain import (
     BodyPose,
+    DropEvent,
     EpisodeSpec,
     LinerFilmState,
     PadObservation,
     SafetyTelemetry,
     SceneSnapshot,
+    StageAudit,
+    TaskPhase,
     ThicknessSpec,
+    infer_task_phase,
     sample_episode_spec,
 )
 from faultbench_tasks.gpu_thermal.vram_thermal_pad_replacement.rubric import evaluate_rubric
@@ -77,6 +81,16 @@ def _make_nominal_passing_snapshot(episode: EpisodeSpec) -> tuple[SceneSnapshot,
             yaw_rad=0.0,
         ),
         fresh_pads=tuple(fresh_pads),
+        stage_audit=StageAudit(
+            damaged_pad_grasped=True,
+            damaged_pad_disposed_in_bin=True,
+            fresh_pad_grasped=True,
+            liner_grasped_by_right=True,
+            bimanual_peel_verified=True,
+            liner_disposed_in_bin=True,
+            peak_liner_curl_deg=35.0,
+            unintended_drops=(),
+        ),
     )
     safety = SafetyTelemetry(
         peak_die_contact_force_n=0.0,
@@ -242,3 +256,94 @@ def test_rubric_fails_when_damaged_pad_remains_or_die_is_struck() -> None:
     assert report.passed is False
     assert "damaged_pad_removed" in report.failure_reasons
     assert "no_die_damage" in report.failure_reasons
+
+
+def test_rubric_rejects_interrogate_adversarial_exploits() -> None:
+    """Regression suite for every rubric blind spot surfaced by /interrogate."""
+    ep = sample_episode_spec(seed=7, cfg=TaskCfg())
+    snap, safety = _make_nominal_passing_snapshot(ep)
+    site = ep.target_site
+
+    # 1. Damaged pad dumped on the GPU die (far from target site, but still on the PCB)
+    dumped_on_die = SceneSnapshot(
+        **{
+            **snap.__dict__,
+            "damaged_pad_pose": BodyPose(pos=(ep.pcb_xy[0], ep.pcb_xy[1], site.surface_z + 0.002), yaw_rad=0.0),
+        }
+    )
+    rep1 = evaluate_rubric(dumped_on_die, ep, RubricCfg(), safety)
+    assert rep1.passed is False and "damaged_pad_removed" in rep1.failure_reasons
+
+    # 2. Tilted pad (> 5 deg out-of-plane tilt)
+    tilted_pads = tuple(
+        PadObservation(
+            pad_id=p.pad_id,
+            thickness=p.thickness,
+            pose=BodyPose(pos=p.pose.pos, yaw_rad=p.pose.yaw_rad, tilt_rad=math.radians(12.0))
+            if p.thickness == ep.required_thickness
+            else p.pose,
+            liner_pose=p.liner_pose,
+            liner_state=p.liner_state,
+            peel_progress=p.peel_progress,
+        )
+        for p in snap.fresh_pads
+    )
+    rep2 = evaluate_rubric(SceneSnapshot(**{**snap.__dict__, "fresh_pads": tilted_pads}), ep, RubricCfg(), safety)
+    assert rep2.passed is False and "alignment" in rep2.failure_reasons
+
+    # 3. Pad still held by left gripper (not released)
+    unreleased = SceneSnapshot(
+        **{
+            **snap.__dict__,
+            "left_tcp_pos": (site.world_xy[0], site.world_xy[1], site.surface_z + 0.008),
+            "left_gripper_width": 0.008,
+        }
+    )
+    rep3 = evaluate_rubric(unreleased, ep, RubricCfg(), safety)
+    assert rep3.passed is False and "alignment" in rep3.failure_reasons
+
+    # 4. Double-stacked fresh pad on target site
+    stacked_pads = tuple(
+        PadObservation(
+            pad_id=p.pad_id,
+            thickness=p.thickness,
+            pose=BodyPose(pos=(site.world_xy[0], site.world_xy[1], site.surface_z + 0.003), yaw_rad=site.world_yaw_rad),
+            liner_pose=p.liner_pose,
+            liner_state=LinerFilmState.DISCARDED,
+            peel_progress=1.0,
+        )
+        for p in snap.fresh_pads
+    )
+    rep4 = evaluate_rubric(SceneSnapshot(**{**snap.__dict__, "fresh_pads": stacked_pads}), ep, RubricCfg(), safety)
+    assert rep4.passed is False and "thickness_match" in rep4.failure_reasons
+
+    # 5. Zero seating force (never actually seated on the VRAM IC)
+    zero_seat_safety = SafetyTelemetry(peak_die_contact_force_n=0.0, peak_vrm_contact_force_n=0.0, peak_seating_force_n=0.0)
+    rep5 = evaluate_rubric(snap, ep, RubricCfg(), zero_seat_safety)
+    assert rep5.passed is False and "compliant_seating_force" in rep5.failure_reasons
+
+    # 6. Pure state-driven TaskPhase inference
+    assert infer_task_phase(snap) == TaskPhase.COMPLETE
+    assert infer_task_phase(dumped_on_die) == TaskPhase.REMOVE_DAMAGED_PAD
+
+    # 7. Unintended mid-transit drop fails stage_integrity even if final pose looks clean
+    dropped_audit = StageAudit(
+        damaged_pad_grasped=True,
+        damaged_pad_disposed_in_bin=True,
+        fresh_pad_grasped=True,
+        liner_grasped_by_right=True,
+        bimanual_peel_verified=True,
+        liner_disposed_in_bin=False,
+        peak_liner_curl_deg=20.0,
+        unintended_drops=(
+            DropEvent(
+                step_index=375,
+                arm="right",
+                object_id="pad_1p5mm_liner",
+                drop_pos=(0.11, -0.15, 0.06),
+                reason="lost_finger_contact_mid_transit",
+            ),
+        ),
+    )
+    rep7 = evaluate_rubric(SceneSnapshot(**{**snap.__dict__, "stage_audit": dropped_audit}), ep, RubricCfg(), safety)
+    assert rep7.passed is False and "stage_integrity" in rep7.failure_reasons

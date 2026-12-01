@@ -59,10 +59,10 @@ def Xform "DamagedThermalPad_cracked" (
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </DamagedThermalPad_cracked/Looks/Degraded_cracked>
         rel material:binding:physics = </DamagedThermalPad_cracked/PhysicsMaterials/DegradedPhys_cracked> (
             bindMaterialAs = "weakerThanDescendants"
         )
+        uniform token purpose = "guide"
         double size = 1
         float3 xformOp:scale = (0.0165, 0.022, 0.0018)
         double3 xformOp:translate = (-0.00675, 0, 0)
@@ -73,10 +73,10 @@ def Xform "DamagedThermalPad_cracked" (
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </DamagedThermalPad_cracked/Looks/Degraded_cracked>
         rel material:binding:physics = </DamagedThermalPad_cracked/PhysicsMaterials/DegradedPhys_cracked> (
             bindMaterialAs = "weakerThanDescendants"
         )
+        uniform token purpose = "guide"
         double size = 1
         float3 xformOp:scale = (0.0135, 0.0121, 0.0018)
         double3 xformOp:translate = (0.00825, -0.0049499999999999995, 0)

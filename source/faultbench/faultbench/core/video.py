@@ -63,6 +63,7 @@ class VideoConfig:
     fps: float | None = None
     crf: int = 18
     divider_px: int = 2
+    annotate: bool = True
 
     def __post_init__(self) -> None:
         if not self.views:
@@ -110,10 +111,12 @@ class VideoMetadata:
 
 
 def parse_view_list(views_arg: str) -> tuple[str, ...]:
-    """Parse CLI view selector ('split' -> ('wide', 'closeup'), or comma-separated names)."""
+    """Parse CLI view selector ('split', 'phase_split', or comma-separated preset names)."""
     token = views_arg.strip()
     if token == "split":
         return ("wide", "closeup")
+    if token == "phase_split":
+        return ("wide", "phase_closeup")
     parts = tuple(v.strip() for v in token.split(",") if v.strip())
     if not parts:
         raise ValueError(f"Invalid --video-views value: {views_arg!r}")
@@ -214,6 +217,7 @@ def _build_visual_mirror(
     xforms = model.shape_transform.numpy()
     scales = model.shape_scale.numpy()
     colors = model.shape_color.numpy()
+    shape_labels = getattr(model, "shape_label", None)
 
     mesh_cache: dict[tuple[int, tuple[float, float, float]], str] = {}
     for s in range(model.shape_count):
@@ -225,7 +229,10 @@ def _build_visual_mirror(
         pos = [float(xf[0]), float(xf[1]), float(xf[2])]
         quat = [float(xf[6]), float(xf[3]), float(xf[4]), float(xf[5])]
         sc = (float(scales[s, 0]), float(scales[s, 1]), float(scales[s, 2]))
-        rgba = [float(colors[s, 0]), float(colors[s, 1]), float(colors[s, 2]), 1.0]
+        alpha = 1.0
+        if shape_labels is not None and s < len(shape_labels) and "FilmSeg" in str(shape_labels[s]):
+            alpha = 0.58
+        rgba = [float(colors[s, 0]), float(colors[s, 1]), float(colors[s, 2]), alpha]
         gt = int(types[s])
 
         if gt == int(newton.GeoType.PLANE):
@@ -318,6 +325,107 @@ def _make_mjv_camera(cam: CameraSpec) -> mujoco.MjvCamera:
     return mjv
 
 
+def _lerp_angle_deg(cur: float, tgt: float, alpha: float) -> float:
+    diff = ((tgt - cur + 180.0) % 360.0) - 180.0
+    return cur + alpha * diff
+
+
+def _blend_mjv_camera(mjv: mujoco.MjvCamera, cur_fovy: float, target: CameraSpec, alpha: float) -> float:
+    for i in range(3):
+        mjv.lookat[i] = (1.0 - alpha) * float(mjv.lookat[i]) + alpha * float(target.lookat[i])
+    mjv.distance = (1.0 - alpha) * float(mjv.distance) + alpha * float(target.distance)
+    mjv.elevation = (1.0 - alpha) * float(mjv.elevation) + alpha * float(target.elevation_deg)
+    mjv.azimuth = _lerp_angle_deg(float(mjv.azimuth), float(target.azimuth_deg), alpha)
+    return (1.0 - alpha) * cur_fovy + alpha * float(target.fovy_deg)
+
+
+_PHASE_ACCENTS: dict[str, tuple[int, int, int]] = {
+    "remove_damaged_pad": (228, 128, 48),
+    "select_thickness": (66, 178, 232),
+    "bimanual_peel": (240, 188, 46),
+    "compliant_place": (72, 206, 152),
+    "complete": (82, 214, 120),
+}
+
+
+def _load_hud_font(size: int) -> Any:
+    from PIL import ImageFont
+
+    for font_path in (
+        "/System/Library/Fonts/Menlo.ttc",
+        "/System/Library/Fonts/SFNSMono.ttf",
+        "/System/Library/Fonts/Helvetica.ttc",
+    ):
+        if Path(font_path).is_file():
+            try:
+                return ImageFont.truetype(font_path, size=size)
+            except OSError:
+                continue
+    return ImageFont.load_default()
+
+
+def _draw_state_hud(
+    frame: np.ndarray,
+    views: tuple[str, ...],
+    panel_width: int,
+    divider_px: int,
+    hud: dict[str, str],
+) -> np.ndarray:
+    """Overlay minimal, state-driven phase & telemetry annotations onto an RGB frame."""
+    from PIL import Image, ImageDraw
+
+    h, w, _ = frame.shape
+    img = Image.fromarray(frame, mode="RGB").convert("RGBA")
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+
+    font_sm = _load_hud_font(12 if h >= 360 else 10)
+    font_md = _load_hud_font(13 if h >= 360 else 11)
+
+    # Subtle top-left camera badges per panel
+    for idx, view_name in enumerate(views):
+        x0 = idx * (panel_width + divider_px) + 8
+        label = view_name.replace("_", " ").upper()
+        bbox = draw.textbbox((0, 0), label, font=font_sm)
+        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+        draw.rounded_rectangle([x0, 8, x0 + tw + 12, 8 + th + 8], radius=4, fill=(14, 18, 24, 175))
+        draw.text((x0 + 6, 11), label, fill=(225, 232, 240, 240), font=font_sm)
+
+    # Compact bottom telemetry strip driven strictly by live simulation state
+    bar_h = 44 if h >= 360 else 36
+    y0 = h - bar_h
+    draw.rectangle([0, y0, w, h], fill=(12, 16, 22, 205))
+
+    accent = _PHASE_ACCENTS.get(hud.get("phase_key", ""), (120, 190, 240))
+    draw.rectangle([0, y0, 4, h], fill=(*accent, 255))
+
+    phase_txt = hud.get("phase", "")
+    ctx_txt = hud.get("context", "")
+    metrics_txt = hud.get("metrics", "")
+    status_txt = hud.get("status", "")
+
+    draw.text((12, y0 + 5), phase_txt, fill=(*accent, 255), font=font_md)
+    if ctx_txt:
+        cb = draw.textbbox((0, 0), ctx_txt, font=font_sm)
+        cw = cb[2] - cb[0]
+        right_margin = 12
+        if status_txt:
+            sb = draw.textbbox((0, 0), status_txt, font=font_md)
+            sw, sh = sb[2] - sb[0], sb[3] - sb[1]
+            badge_bg = (36, 152, 82, 235) if status_txt.startswith("PASS") else (196, 54, 54, 235)
+            bx0 = w - sw - 22
+            draw.rounded_rectangle([bx0, y0 + 4, w - 8, y0 + sh + 10], radius=4, fill=badge_bg)
+            draw.text((bx0 + 7, y0 + 6), status_txt, fill=(255, 255, 255, 255), font=font_md)
+            right_margin = sw + 32
+        draw.text((max(12, w - cw - right_margin), y0 + 6), ctx_txt, fill=(200, 210, 222, 235), font=font_sm)
+
+    if metrics_txt:
+        draw.text((12, y0 + (23 if h >= 360 else 19)), metrics_txt, fill=(230, 236, 242, 235), font=font_sm)
+
+    composited = Image.alpha_composite(img, overlay).convert("RGB")
+    return np.asarray(composited, dtype=np.uint8)
+
+
 class NewtonVideoRecorder:
     """Observer-style multi-view MP4 recorder decoupled from physics solvers.
 
@@ -336,7 +444,8 @@ class NewtonVideoRecorder:
         self._mj_model: mujoco.MjModel | None = None
         self._mj_data: mujoco.MjData | None = None
         self._renderer: mujoco.Renderer | None = None
-        self._cameras: list[tuple[CameraSpec, mujoco.MjvCamera]] = []
+        self._cameras: list[tuple[str, CameraSpec, mujoco.MjvCamera]] = []
+        self._camera_fovys: list[float] = []
         self._divider: np.ndarray | None = (
             np.full((cfg.height, cfg.divider_px, 3), 24, dtype=np.uint8) if cfg.divider_px > 0 else None
         )
@@ -397,14 +506,17 @@ class NewtonVideoRecorder:
         if hasattr(env, "camera_presets"):
             presets.update(env.camera_presets())
 
-        resolved: list[tuple[CameraSpec, mujoco.MjvCamera]] = []
+        resolved: list[tuple[str, CameraSpec, mujoco.MjvCamera]] = []
+        fovys: list[float] = []
         for view_name in self._cfg.views:
             if view_name not in presets:
                 available = ", ".join(sorted(presets))
                 raise ValueError(f"Unknown camera view {view_name!r}; available: {available}")
             spec = presets[view_name]
-            resolved.append((spec, _make_mjv_camera(spec)))
+            resolved.append((view_name, spec, _make_mjv_camera(spec)))
+            fovys.append(float(spec.fovy_deg))
         self._cameras = resolved
+        self._camera_fovys = fovys
 
         self._mj_model, self._mj_data = _build_visual_mirror(model, self._cfg.width, self._cfg.height)
         self._renderer = mujoco.Renderer(self._mj_model, height=self._cfg.height, width=self._cfg.width)
@@ -430,14 +542,21 @@ class NewtonVideoRecorder:
         mujoco.mj_kinematics(self._mj_model, self._mj_data)
 
         panels: list[np.ndarray] = []
-        for idx, (cam_spec, mjv_cam) in enumerate(self._cameras):
-            self._mj_model.vis.global_.fovy = float(cam_spec.fovy_deg)
+        for idx, (view_name, _cam_spec, mjv_cam) in enumerate(self._cameras):
+            if view_name == "phase_closeup" and snapshot is not None and hasattr(env, "phase_camera_for_snapshot"):
+                target_spec = env.phase_camera_for_snapshot(snapshot)
+                alpha = 1.0 if self._frames_written == 0 else 0.16
+                self._camera_fovys[idx] = _blend_mjv_camera(mjv_cam, self._camera_fovys[idx], target_spec, alpha)
+            self._mj_model.vis.global_.fovy = float(self._camera_fovys[idx])
             self._renderer.update_scene(self._mj_data, camera=mjv_cam)
             panels.append(self._renderer.render())
             if idx + 1 < len(self._cameras) and self._divider is not None:
                 panels.append(self._divider)
 
         frame = panels[0] if len(panels) == 1 else np.concatenate(panels, axis=1)
+        if self._cfg.annotate and snapshot is not None and hasattr(env, "hud_telemetry"):
+            hud = env.hud_telemetry(snapshot)
+            frame = _draw_state_hud(frame, self._cfg.views, self._cfg.width, self._cfg.divider_px, hud)
         assert self._proc is not None and self._proc.stdin is not None
         self._proc.stdin.write(np.ascontiguousarray(frame, dtype=np.uint8).tobytes())
         self._frames_written += 1

@@ -1,9 +1,9 @@
 """Typed domain models for VRAM thermal pad replacement.
 
-Encodes pad thicknesses, damaged variants, release liner peel lifecycle,
-VRAM target sites, seeded episode specifications, and canonical snapshots so
-invalid states are unrepresentable and downstream rubric/oracle logic stays
-branch-minimal and deterministic.
+Encodes pad thicknesses, damaged variants, flexible liner peel lifecycle,
+compliant pad compression telemetry, state-derived task phases, and canonical
+snapshots so invalid states are unrepresentable and downstream rubric, oracle,
+and video/HUD layers stay branch-minimal and deterministic.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ class DamageVariant(str, Enum):
 
 
 class LinerFilmState(str, Enum):
-    """Monotonic peel lifecycle state for a fresh pad's protective release liner."""
+    """Peel lifecycle state for a fresh pad's flexible 4-segment release liner."""
 
     ATTACHED = "attached"
     PEELING = "peeling"
@@ -70,17 +70,29 @@ class LinerFilmState(str, Enum):
     DISCARDED = "discarded"
 
 
+class TaskPhase(str, Enum):
+    """State-derived manipulation stage inferred strictly from live physics state."""
+
+    REMOVE_DAMAGED_PAD = "REMOVE DAMAGED PAD"
+    SELECT_THICKNESS = "SELECT THICKNESS"
+    BIMANUAL_PEEL = "BIMANUAL FILM PEEL"
+    COMPLIANT_PLACE = "COMPLIANT PLACEMENT"
+    COMPLETE = "VERIFIED COMPLETE"
+
+
 @dataclass(frozen=True)
 class BodyPose:
-    """Compact world pose representation (meters, radians)."""
+    """Compact world pose representation (meters, radians) including surface tilt."""
 
     pos: tuple[float, float, float]
     yaw_rad: float
+    tilt_rad: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "pos": [round(float(v), 5) for v in self.pos],
             "yaw_rad": round(float(self.yaw_rad), 5),
+            "tilt_rad": round(float(self.tilt_rad), 5),
         }
 
 
@@ -159,7 +171,7 @@ class EpisodeSpec:
 
 @dataclass(frozen=True)
 class PadObservation:
-    """Observable physics state of one fresh replacement thermal pad and its release liner."""
+    """Observable physics state of one compliant thermal pad and its flexible release liner."""
 
     pad_id: str
     thickness: ThicknessSpec
@@ -167,6 +179,9 @@ class PadObservation:
     liner_pose: BodyPose
     liner_state: LinerFilmState
     peel_progress: float
+    compression_mm: float = 0.0
+    liner_curl_deg: float = 0.0
+    bimanual_peeled: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -176,22 +191,91 @@ class PadObservation:
             "liner_pose": self.liner_pose.to_dict(),
             "liner_state": self.liner_state.value,
             "peel_progress": round(float(self.peel_progress), 4),
+            "compression_mm": round(float(self.compression_mm), 4),
+            "liner_curl_deg": round(float(self.liner_curl_deg), 2),
+            "bimanual_peeled": self.bimanual_peeled,
         }
 
 
 @dataclass(frozen=True)
 class SafetyTelemetry:
-    """Accumulated contact-force telemetry measured by Newton SensorContact."""
+    """Accumulated contact-force and compliant-compression telemetry from Newton."""
 
     peak_die_contact_force_n: float = 0.0
     peak_vrm_contact_force_n: float = 0.0
     peak_seating_force_n: float = 0.0
+    peak_pad_compression_mm: float = 0.0
 
     def to_dict(self) -> dict[str, float]:
         return {
             "peak_die_contact_force_n": round(float(self.peak_die_contact_force_n), 4),
             "peak_vrm_contact_force_n": round(float(self.peak_vrm_contact_force_n), 4),
             "peak_seating_force_n": round(float(self.peak_seating_force_n), 4),
+            "peak_pad_compression_mm": round(float(self.peak_pad_compression_mm), 4),
+        }
+
+
+@dataclass(frozen=True)
+class GraspState:
+    """Contact-verified grasp state for both FR3 parallel-jaw grippers."""
+
+    left_holding: str | None = None
+    left_finger_force_n: float = 0.0
+    right_holding: str | None = None
+    right_finger_force_n: float = 0.0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "left_holding": self.left_holding,
+            "left_finger_force_n": round(float(self.left_finger_force_n), 4),
+            "right_holding": self.right_holding,
+            "right_finger_force_n": round(float(self.right_finger_force_n), 4),
+        }
+
+
+@dataclass(frozen=True)
+class DropEvent:
+    """Single detected unintended mid-transit drop event."""
+
+    step_index: int
+    arm: str
+    object_id: str
+    drop_pos: tuple[float, float, float]
+    reason: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "step_index": self.step_index,
+            "arm": self.arm,
+            "object_id": self.object_id,
+            "drop_pos": [round(float(v), 4) for v in self.drop_pos],
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class StageAudit:
+    """Cumulative per-stage manipulation audit recorded across the episode."""
+
+    damaged_pad_grasped: bool = False
+    damaged_pad_disposed_in_bin: bool = False
+    fresh_pad_grasped: bool = False
+    liner_grasped_by_right: bool = False
+    bimanual_peel_verified: bool = False
+    liner_disposed_in_bin: bool = False
+    peak_liner_curl_deg: float = 0.0
+    unintended_drops: tuple[DropEvent, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "damaged_pad_grasped": self.damaged_pad_grasped,
+            "damaged_pad_disposed_in_bin": self.damaged_pad_disposed_in_bin,
+            "fresh_pad_grasped": self.fresh_pad_grasped,
+            "liner_grasped_by_right": self.liner_grasped_by_right,
+            "bimanual_peel_verified": self.bimanual_peel_verified,
+            "liner_disposed_in_bin": self.liner_disposed_in_bin,
+            "peak_liner_curl_deg": round(float(self.peak_liner_curl_deg), 2),
+            "unintended_drops": [d.to_dict() for d in self.unintended_drops],
         }
 
 
@@ -211,6 +295,8 @@ class SceneSnapshot:
     damaged_pad_pose: BodyPose
     fresh_pads: tuple[PadObservation, ...]
     safety: SafetyTelemetry = SafetyTelemetry()
+    grasp: GraspState = GraspState()
+    stage_audit: StageAudit = StageAudit()
 
     def pad_by_thickness(self, thickness: ThicknessSpec) -> PadObservation:
         for pad in self.fresh_pads:
@@ -239,7 +325,58 @@ class SceneSnapshot:
             "damaged_pad_pose": self.damaged_pad_pose.to_dict(),
             "fresh_pads": [p.to_dict() for p in self.fresh_pads],
             "safety": self.safety.to_dict(),
+            "grasp": self.grasp.to_dict(),
+            "stage_audit": self.stage_audit.to_dict(),
         }
+
+
+def infer_task_phase(snapshot: SceneSnapshot) -> TaskPhase:
+    """Infer the current manipulation stage strictly from live physics state.
+
+    Used by phase-specific close-up cameras and HUD annotations so visual
+    reporting never depends on hidden oracle internals.
+    """
+    ep = snapshot.episode
+    site = ep.target_site
+    tx, ty = site.world_xy
+
+    # 1. Is the damaged pad still near the PCB / not yet cleared to scrap?
+    dmg_dist_to_scrap = math.hypot(
+        snapshot.damaged_pad_pose.pos[0] - ep.scrap_bin_xy[0],
+        snapshot.damaged_pad_pose.pos[1] - ep.scrap_bin_xy[1],
+    )
+    dmg_dist_to_site = math.hypot(
+        snapshot.damaged_pad_pose.pos[0] - tx,
+        snapshot.damaged_pad_pose.pos[1] - ty,
+    )
+    if dmg_dist_to_site < 0.06 or (dmg_dist_to_scrap > 0.08 and snapshot.damaged_pad_pose.pos[2] > 0.03):
+        return TaskPhase.REMOVE_DAMAGED_PAD
+
+    # Find whichever fresh pad has moved off its tray slot (fallback to required pad)
+    active_pad = snapshot.pad_by_thickness(ep.required_thickness)
+    for slot in ep.tray_slots:
+        cand = snapshot.pad_by_id(slot.pad_id)
+        if math.hypot(cand.pose.pos[0] - slot.world_xy[0], cand.pose.pos[1] - slot.world_xy[1]) > 0.02:
+            active_pad = cand
+            break
+
+    pad_x, pad_y, pad_z = active_pad.pose.pos
+    dist_to_site = math.hypot(pad_x - tx, pad_y - ty)
+    dist_to_anvil = math.hypot(pad_x - ep.peel_anvil_xy[0], pad_y - ep.peel_anvil_xy[1])
+    dist_to_tray = math.hypot(pad_x - ep.tray_xy[0], pad_y - ep.tray_xy[1])
+    tcp_clear = math.hypot(snapshot.left_tcp_pos[0] - pad_x, snapshot.left_tcp_pos[1] - pad_y) > 0.04 or (
+        snapshot.left_tcp_pos[2] - pad_z > 0.04
+    )
+
+    if dist_to_site < 0.025 and tcp_clear and snapshot.left_gripper_width > 0.022:
+        return TaskPhase.COMPLETE
+    if dist_to_site < 0.09 or (active_pad.peel_progress >= 1.0 and dist_to_anvil > 0.04):
+        return TaskPhase.COMPLIANT_PLACE
+    if dist_to_anvil < 0.08 or active_pad.peel_progress > 0.0:
+        return TaskPhase.BIMANUAL_PEEL
+    if dist_to_tray < 0.12:
+        return TaskPhase.SELECT_THICKNESS
+    return TaskPhase.BIMANUAL_PEEL
 
 
 def _rotate_2d(x: float, y: float, yaw_rad: float) -> tuple[float, float]:

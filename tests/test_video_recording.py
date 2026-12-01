@@ -55,6 +55,7 @@ def _inspect_mp4_stream(path: Path) -> dict[str, str]:
 
 def test_video_cli_parsers_validate_views_and_even_dimensions() -> None:
     assert parse_view_list("split") == ("wide", "closeup")
+    assert parse_view_list("phase_split") == ("wide", "phase_closeup")
     assert parse_view_list("wide") == ("wide",)
     assert parse_view_list("closeup,wide") == ("closeup", "wide")
     assert parse_video_size("640x480") == (640, 480)
@@ -146,8 +147,10 @@ def test_video_recording_preserves_all_eight_rubrics_and_exact_digest(tmp_path: 
 
     rec_env = VramThermalPadReplacementEnv()
     rec_policy = DualFR3OraclePolicy(failure_mode=FailureMode.NONE, kinematics=kin)
-    mp4_path = tmp_path / "vram_seed42_split.mp4"
-    with NewtonVideoRecorder(VideoConfig(output_path=mp4_path, views=("wide", "closeup"), width=320, height=240)) as rec:
+    mp4_path = tmp_path / "vram_seed42_phase_split.mp4"
+    with NewtonVideoRecorder(
+        VideoConfig(output_path=mp4_path, views=("wide", "phase_closeup"), width=320, height=240, annotate=True)
+    ) as rec:
         rec_res, _ = run_rollout(
             rec_env,
             rec_policy,
@@ -157,7 +160,7 @@ def test_video_recording_preserves_all_eight_rubrics_and_exact_digest(tmp_path: 
         )
         meta = rec.close()
 
-    assert len(rec_res.rubric.criteria) == 8
+    assert len(rec_res.rubric.criteria) == 9
     assert rec_res.rubric.passed is True
     assert rec_res.rubric.score == 1.0
     assert all(c.passed for c in rec_res.rubric.criteria)
