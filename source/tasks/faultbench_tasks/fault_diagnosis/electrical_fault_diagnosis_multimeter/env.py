@@ -185,20 +185,53 @@ class ElectricalFaultDiagnosisEnv(NewtonTaskEnv):
         if phase in (TaskPhase.PLACE_GND_PROBE, TaskPhase.PROBE_RAILS):
             return CameraSpec(
                 name="phase_closeup",
-                lookat=(ep.pcb_xy[0] + 0.01, ep.pcb_xy[1], 0.06),
-                distance=0.42,
-                elevation_deg=-36.0,
-                azimuth_deg=78.0,
-                fovy_deg=42.0,
+                lookat=(ep.pcb_xy[0] + 0.01, ep.pcb_xy[1], 0.055),
+                distance=0.38,
+                elevation_deg=-28.0,
+                azimuth_deg=112.0,
+                fovy_deg=40.0,
             )
         return CameraSpec(
             name="phase_closeup",
-            lookat=(ep.console_xy[0], ep.console_xy[1] + 0.02, 0.055),
-            distance=0.40,
-            elevation_deg=-36.0,
-            azimuth_deg=85.0,
-            fovy_deg=42.0,
+            lookat=(ep.console_xy[0], ep.console_xy[1] + 0.01, 0.050),
+            distance=0.34,
+            elevation_deg=-30.0,
+            azimuth_deg=112.0,
+            fovy_deg=40.0,
         )
+
+    def hud_inset(self, snapshot: SceneSnapshot) -> dict[str, object]:
+        """Return persistent multimeter rail measurement log for the instrument inset."""
+        ep = snapshot.episode
+        el = snapshot.electrical
+        probed = el.probed_readings_v or {}
+        rows: list[dict[str, str]] = [
+            {"text": "RAIL      NOM    MEAS   STATUS", "tone": "dim"},
+        ]
+        for tp in ep.rail_points:
+            rail_name = tp.pad_id.removeprefix("TP_").ljust(6)
+            nom_s = f"{tp.nominal_volts:5.2f}V"
+            if tp.pad_id in probed:
+                meas = float(probed[tp.pad_id])
+                abnormal = abs(meas - tp.nominal_volts) > 0.15 * tp.nominal_volts
+                status_s = "FAULT!" if abnormal else "OK"
+                tone = "fault" if abnormal else "ok"
+                meas_s = f"{meas:5.2f}V"
+            else:
+                meas_s = "  --- "
+                status_s = "WAIT"
+                tone = "dim"
+            rows.append({"text": f"{rail_name}  {nom_s} {meas_s}  {status_s}", "tone": tone})
+
+        gnd_s = "GND:OK" if el.gnd_contact_established else "GND:--"
+        loc_s = f"SEL:{el.localized_fault_rail}" if el.localized_fault_rail else "SCANNING"
+        return {
+            "kind": "meter_table",
+            "title": "DIGITAL MULTIMETER LOG",
+            "width": 272,
+            "rows": rows,
+            "footer": f"{gnd_s} | {loc_s}",
+        }
 
     def hud_telemetry(self, snapshot: SceneSnapshot) -> dict[str, str]:
         ep = snapshot.episode

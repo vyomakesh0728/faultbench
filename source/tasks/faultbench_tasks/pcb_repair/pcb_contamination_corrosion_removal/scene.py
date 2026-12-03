@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass
 
 import newton
+import warp as wp
 
 from faultbench.sim.dual_fr3 import FR3ArmHandles
 from faultbench_tasks.pcb_repair._common import (
@@ -67,18 +68,37 @@ def build_corrosion_removal_model(
         yaw_rad=pyaw,
     )
 
-    # Contaminated/corroded surface patch (contact-monitored)
+    # Contaminated/corroded surface patch base (contact-monitored clean PCB mask underneath)
     zone_lbl = "/pcb/contam_zone"
     zx, zy = episode.zone_center_xy
     add_static_box(
         builder,
         center=(zx, zy, pcb_top + 0.0006),
         half_extents=(cfg.workcell.zone_half_extents_xy[0], cfg.workcell.zone_half_extents_xy[1], 0.0006),
-        color=_CONTAM_COLORS[episode.contamination_type],
+        color=[0.08, 0.34, 0.21],
         label=zone_lbl,
         yaw_rad=pyaw,
         mu=0.7,
     )
+
+    # Visual-only per-cell corrosion patches (fade out cleanly as scrubbed, zero physics collision)
+    vis_cfg = newton.ModelBuilder.ShapeConfig(has_shape_collision=False)
+    rot_q = wp.quat_from_axis_angle(wp.vec3(0.0, 0.0, 1.0), float(pyaw))
+    cell_color = _CONTAM_COLORS[episode.contamination_type]
+    n_side = max(1, int(round(math.sqrt(len(episode.grid_cell_xys)))))
+    cell_hx = 0.92 * (cfg.workcell.zone_half_extents_xy[0] / n_side)
+    cell_hy = 0.92 * (cfg.workcell.zone_half_extents_xy[1] / n_side)
+    for idx, (cx, cy) in enumerate(episode.grid_cell_xys):
+        builder.add_shape_box(
+            body=-1,
+            xform=wp.transform(wp.vec3(cx, cy, pcb_top + 0.0014), rot_q),
+            hx=cell_hx,
+            hy=cell_hy,
+            hz=0.0004,
+            cfg=vis_cfg,
+            color=cell_color,
+            label=f"/pcb/contam_cell_{idx}",
+        )
 
     # Delicate keep-out QFP / SMD component packages flanking the cleaning zone
     smd_labels: list[str] = []

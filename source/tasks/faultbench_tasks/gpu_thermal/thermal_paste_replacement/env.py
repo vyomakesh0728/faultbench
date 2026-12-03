@@ -176,32 +176,50 @@ class ThermalPasteReplacementEnv(NewtonTaskEnv):
     def phase_camera_for_snapshot(self, snapshot: SceneSnapshot) -> CameraSpec:
         ep = snapshot.episode
         phase = infer_task_phase(snapshot)
-        if phase == TaskPhase.PICK_WIPE_TOOL:
+        if phase in (TaskPhase.PICK_WIPE_TOOL, TaskPhase.RETURN_WIPE_TOOL):
             return CameraSpec(
                 name="phase_closeup",
                 lookat=(ep.wipe_cradle_xy[0], ep.wipe_cradle_xy[1], 0.060),
-                distance=0.34,
-                elevation_deg=-34.0,
-                azimuth_deg=60.0,
-                fovy_deg=42.0,
+                distance=0.32,
+                elevation_deg=-28.0,
+                azimuth_deg=118.0,
+                fovy_deg=40.0,
             )
         if phase == TaskPhase.PICK_SYRINGE:
             return CameraSpec(
                 name="phase_closeup",
                 lookat=(ep.syringe_cradle_xy[0], ep.syringe_cradle_xy[1], 0.060),
-                distance=0.34,
-                elevation_deg=-34.0,
+                distance=0.32,
+                elevation_deg=-28.0,
                 azimuth_deg=60.0,
-                fovy_deg=42.0,
+                fovy_deg=40.0,
             )
         return CameraSpec(
             name="phase_closeup",
-            lookat=(ep.pcb_xy[0], ep.pcb_xy[1], 0.055),
-            distance=0.32,
-            elevation_deg=-38.0,
-            azimuth_deg=68.0,
-            fovy_deg=40.0,
+            lookat=(ep.pcb_xy[0], ep.pcb_xy[1], ep.die_top_z + 0.012),
+            distance=0.28,
+            elevation_deg=-26.0,
+            azimuth_deg=122.0,
+            fovy_deg=38.0,
         )
+
+    def visual_state_updates(self, snapshot: SceneSnapshot) -> dict[str, tuple[float, float, float, float]]:
+        """Update per-cell visual paste film RGBA from live old-residue and fresh-paste grids."""
+        updates: dict[str, tuple[float, float, float, float]] = {}
+        old_g = snapshot.paste_grid.old_residue
+        fresh_g = snapshot.paste_grid.fresh_thickness_mm
+        for r, (old_row, fresh_row) in enumerate(zip(old_g, fresh_g)):
+            for c, (old_v, fresh_v) in enumerate(zip(old_row, fresh_row)):
+                label = f"/GpuDiePaste/Cell_{r}_{c}"
+                if fresh_v >= 0.02:
+                    alpha = min(0.96, 0.35 + 3.2 * fresh_v)
+                    updates[label] = (0.78, 0.84, 0.90, alpha)
+                elif old_v >= 0.05:
+                    alpha = min(0.95, 0.15 + 0.85 * old_v)
+                    updates[label] = (0.62, 0.44, 0.24, alpha)
+                else:
+                    updates[label] = (0.18, 0.20, 0.24, 0.0)
+        return updates
 
     def hud_telemetry(self, snapshot: SceneSnapshot) -> dict[str, str]:
         ep = snapshot.episode

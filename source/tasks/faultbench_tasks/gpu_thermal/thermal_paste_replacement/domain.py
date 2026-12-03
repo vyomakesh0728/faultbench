@@ -33,6 +33,7 @@ class TaskPhase(str, Enum):
 
     PICK_WIPE_TOOL = "PICK WIPE TOOL"
     WIPE_OLD_PASTE = "WIPE OLD PASTE"
+    RETURN_WIPE_TOOL = "RETURN WIPE TOOL"
     PICK_SYRINGE = "PICK SYRINGE"
     DISPENSE_FRESH_PASTE = "DISPENSE FRESH PASTE"
     COMPLETE = "VERIFIED COMPLETE"
@@ -240,6 +241,8 @@ def infer_task_phase(snapshot: SceneSnapshot) -> TaskPhase:
     if snapshot.grasp.holding == "syringe_tool" or cov > 0.05:
         return TaskPhase.DISPENSE_FRESH_PASTE
     if res <= 0.12:
+        if snapshot.grasp.holding == "wipe_tool":
+            return TaskPhase.RETURN_WIPE_TOOL
         return TaskPhase.PICK_SYRINGE
     if snapshot.grasp.holding == "wipe_tool":
         return TaskPhase.WIPE_OLD_PASTE

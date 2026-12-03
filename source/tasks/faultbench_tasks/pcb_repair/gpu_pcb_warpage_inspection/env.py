@@ -26,6 +26,7 @@ from faultbench_tasks.pcb_repair.gpu_pcb_warpage_inspection.domain import (
     EpisodeSpec,
     MetrologyTelemetry,
     SceneSnapshot,
+    classify_deformation_map,
     sample_episode_spec,
 )
 from faultbench_tasks.pcb_repair.gpu_pcb_warpage_inspection.rubric import evaluate_rubric
@@ -118,11 +119,103 @@ class GpuPcbWarpageInspectionEnv(NewtonTaskEnv):
             "closeup": CameraSpec(
                 name="closeup",
                 lookat=(px, py, 0.036),
-                distance=0.34,
-                elevation_deg=-34.0,
-                azimuth_deg=68.0,
-                fovy_deg=40.0,
+                distance=0.30,
+                elevation_deg=-25.0,
+                azimuth_deg=120.0,
+                fovy_deg=38.0,
             ),
+            "phase_closeup": CameraSpec(
+                name="phase_closeup",
+                lookat=(px, py, 0.036),
+                distance=0.28,
+                elevation_deg=-24.0,
+                azimuth_deg=122.0,
+                fovy_deg=38.0,
+            ),
+        }
+
+    def phase_camera_for_snapshot(self, snapshot: SceneSnapshot) -> CameraSpec:
+        ep = snapshot.episode
+        px, py = ep.pcb_xy
+        cx, cy = self._cfg.workcell.class_station_xy
+        sx, sy = ep.scanner_dock_xy
+        tcp = snapshot.tcp_pos
+        if snapshot.metrology.scanned_count >= 9 or snapshot.marker_grasped:
+            return CameraSpec(
+                name="phase_closeup",
+                lookat=(cx, cy, 0.035),
+                distance=0.34,
+                elevation_deg=-28.0,
+                azimuth_deg=114.0,
+                fovy_deg=40.0,
+            )
+        if not snapshot.scanner_grasped and math.hypot(tcp[0] - sx, tcp[1] - sy) < 0.14:
+            return CameraSpec(
+                name="phase_closeup",
+                lookat=(sx, sy, 0.055),
+                distance=0.30,
+                elevation_deg=-26.0,
+                azimuth_deg=60.0,
+                fovy_deg=40.0,
+            )
+        return CameraSpec(
+            name="phase_closeup",
+            lookat=(px, py, 0.036),
+            distance=0.28,
+            elevation_deg=-24.0,
+            azimuth_deg=122.0,
+            fovy_deg=38.0,
+        )
+
+    def hud_telemetry(self, snapshot: SceneSnapshot) -> dict[str, str]:
+        ep = snapshot.episode
+        m = snapshot.metrology
+        vals = [v for v in m.measured_dz_mm if v is not None]
+        span = (max(vals) - min(vals)) if len(vals) >= 2 else 0.0
+        pred = classify_deformation_map(m.measured_dz_mm).value.upper() if m.scanned_count == 9 else "SCANNING"
+        if m.scanned_count == 9 and snapshot.marker_grasped and snapshot.tcp_pos[2] > 0.18:
+            phase = "VERIFIED COMPLETE"
+            rep = evaluate_rubric(snapshot, ep, self._cfg.rubric)
+            passed_n = sum(1 for c in rep.criteria if c.passed)
+            status = f"{'PASS' if rep.passed else 'FAIL'} {passed_n}/{len(rep.criteria)}"
+        elif m.scanned_count == 9:
+            phase = "CLASSIFY DEFECT PAD"
+            status = ""
+        elif snapshot.scanner_grasped:
+            phase = "SCAN 3x3 WARPAGE GRID"
+            status = ""
+        else:
+            phase = "PICK LASER SCANNER"
+            status = ""
+        return {
+            "phase": phase,
+            "phase_key": phase,
+            "context": f"t={snapshot.sim_time_s:5.2f}s | Pads: GRN=FLAT ORG=BOW RED=TWIST PRP=SADDLE",
+            "metrics": (
+                f"Scanned {m.scanned_count}/9  |  Span {span:.2f} mm (tol 0.80)  |  "
+                f"Class {pred}  |  Contact {m.peak_pcb_contact_force_n:.2f} N"
+            ),
+            "status": status,
+        }
+
+    def hud_inset(self, snapshot: SceneSnapshot) -> dict[str, object]:
+        """Return live 3x3 laser-profilometer height map for the instrument inset."""
+        m = snapshot.metrology
+        cells = [
+            {"probed": v is not None, "z_mm": 0.0 if v is None else float(v)}
+            for v in m.measured_dz_mm
+        ]
+        vals = [v for v in m.measured_dz_mm if v is not None]
+        span = (max(vals) - min(vals)) if len(vals) >= 2 else 0.0
+        pred = classify_deformation_map(m.measured_dz_mm).value.upper() if m.scanned_count == 9 else f"{m.scanned_count}/9 PROBED"
+        return {
+            "kind": "grid_heatmap",
+            "title": "LASER PROFILOMETER (dz mm)",
+            "rows": 3,
+            "cols": 3,
+            "tol_mm": 0.80,
+            "cells": cells,
+            "footer": f"Span {span:.2f}mm | {pred}",
         }
 
     def reset(self, seed: int) -> SceneSnapshot:

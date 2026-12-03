@@ -119,11 +119,86 @@ class MotherboardTraceDamageRepairEnv(NewtonTaskEnv):
             "closeup": CameraSpec(
                 name="closeup",
                 lookat=(px, py, 0.032),
-                distance=0.30,
-                elevation_deg=-36.0,
-                azimuth_deg=68.0,
-                fovy_deg=40.0,
+                distance=0.26,
+                elevation_deg=-26.0,
+                azimuth_deg=118.0,
+                fovy_deg=38.0,
             ),
+            "phase_closeup": CameraSpec(
+                name="phase_closeup",
+                lookat=(px, py, 0.032),
+                distance=0.22,
+                elevation_deg=-25.0,
+                azimuth_deg=118.0,
+                fovy_deg=38.0,
+            ),
+        }
+
+    def phase_camera_for_snapshot(self, snapshot: SceneSnapshot) -> CameraSpec:
+        ep = snapshot.episode
+        mid_x = 0.5 * (ep.trace_nodes_xy[0][0] + ep.trace_nodes_xy[-1][0])
+        mid_y = 0.5 * (ep.trace_nodes_xy[0][1] + ep.trace_nodes_xy[-1][1])
+        dx, dy = ep.tool_dock_xy
+        tcp = snapshot.tcp_pos
+        d_dock = math.hypot(tcp[0] - dx, tcp[1] - dy)
+        d_trace = math.hypot(tcp[0] - mid_x, tcp[1] - mid_y)
+        if d_dock < d_trace and d_dock < 0.12 and snapshot.trace.continuity_ratio < 0.85:
+            return CameraSpec(
+                name="phase_closeup",
+                lookat=(dx, dy, 0.055),
+                distance=0.30,
+                elevation_deg=-26.0,
+                azimuth_deg=60.0,
+                fovy_deg=40.0,
+            )
+        return CameraSpec(
+            name="phase_closeup",
+            lookat=(mid_x, mid_y, self._cfg.workcell.pcb_top_z + 0.010),
+            distance=0.22,
+            elevation_deg=-25.0,
+            azimuth_deg=118.0,
+            fovy_deg=38.0,
+        )
+
+    def visual_state_updates(self, snapshot: SceneSnapshot) -> dict[str, tuple[float, float, float, float]]:
+        """Reveal bright conductive silver-ink bridge segments as each trace node is bridged."""
+        updates: dict[str, tuple[float, float, float, float]] = {}
+        for idx, bridged in enumerate(snapshot.trace.nodes_bridged):
+            updates[f"/motherboard/trace_seg_{idx}"] = (
+                (0.90, 0.94, 0.99, 0.98) if bridged else (0.90, 0.94, 0.99, 0.0)
+            )
+        return updates
+
+    def hud_telemetry(self, snapshot: SceneSnapshot) -> dict[str, str]:
+        ep = snapshot.episode
+        t = snapshot.trace
+        bridged_n = sum(1 for b in t.nodes_bridged if b)
+        total_n = len(t.nodes_bridged)
+        cont_pct = t.continuity_ratio * 100.0
+        if t.continuity_ratio >= 0.99 and snapshot.tcp_pos[2] > 0.18:
+            phase = "VERIFIED COMPLETE"
+            rep = evaluate_rubric(snapshot, ep, self._cfg.rubric)
+            passed_n = sum(1 for c in rep.criteria if c.passed)
+            status = f"{'PASS' if rep.passed else 'FAIL'} {passed_n}/{len(rep.criteria)}"
+        elif t.continuity_ratio >= 0.99:
+            phase = "RETURN PEN"
+            status = ""
+        elif snapshot.tool_grasped_ever:
+            phase = "BRIDGE SEVERED TRACE"
+            status = ""
+        else:
+            phase = "PICK CONDUCTIVE PEN"
+            status = ""
+        cont_lbl = "BRIDGED" if t.continuity_ratio >= 0.99 else "OPEN"
+        return {
+            "phase": phase,
+            "phase_key": phase,
+            "context": f"t={snapshot.sim_time_s:5.2f}s | {ep.lane.value} | {ep.break_profile.value}",
+            "metrics": (
+                f"Continuity {cont_pct:5.1f}% ({bridged_n}/{total_n} {cont_lbl})  |  "
+                f"Shorts {t.short_circuit_count}  |  Force {t.peak_trace_force_n:4.2f} N"
+            ),
+            "status": status,
         }
 
     def reset(self, seed: int) -> SceneSnapshot:

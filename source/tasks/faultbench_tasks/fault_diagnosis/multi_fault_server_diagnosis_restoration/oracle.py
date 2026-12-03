@@ -114,6 +114,20 @@ class ServerRestorationOraclePolicy:
             elif do_fan:
                 do_fan = False
 
+        # Stage 0: Initial POST check to surface live server fault symptoms before repairs
+        if self._failure_mode != FailureMode.SKIP_DIAGNOSTICS:
+            px, py = ep.diag_btn_xy
+            press_z = DIAG_BTN_TOP_Z + 0.008
+            plan.extend(
+                [
+                    _ArmWaypoint("INIT_POST_APPROACH", None, 0.0, _GRIP_OPEN, (px, py, press_z + 0.080), math.pi, _GRIP_CLOSED, 18),
+                    _ArmWaypoint("INIT_POST_PRESS", None, 0.0, _GRIP_OPEN, (px, py, press_z), math.pi, _GRIP_CLOSED, 14),
+                    _ArmWaypoint("INIT_POST_HOLD", None, 0.0, _GRIP_OPEN, (px, py, press_z), math.pi, _GRIP_CLOSED, 6),
+                    _ArmWaypoint("INIT_POST_RETRACT", None, 0.0, _GRIP_OPEN, (px, py, press_z + 0.085), math.pi, _GRIP_OPEN, 14),
+                    _ArmWaypoint("RIGHT_HOME_0", None, 0.0, _GRIP_OPEN, None, math.pi, _GRIP_OPEN, 12),
+                ]
+            )
+
         # Stage 1: Left FR3 swaps faulty DIMM with spare DIMM
         if do_dimm:
             dx, dy = ep.dimm_bay_xy

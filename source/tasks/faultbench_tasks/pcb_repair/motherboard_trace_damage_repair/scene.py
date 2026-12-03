@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import newton
+import warp as wp
 
 from faultbench.sim.dual_fr3 import FR3ArmHandles
 from faultbench_tasks.pcb_repair._common import (
@@ -62,7 +64,7 @@ def build_trace_repair_model(
         builder,
         center=(mid_x, mid_y, pcb_top + 0.0005),
         half_extents=(0.024, 0.008, 0.0005),
-        color=[0.42, 0.30, 0.14],
+        color=[0.05, 0.21, 0.12],
         label=corridor_lbl,
         yaw_rad=pyaw,
         mu=0.12,
@@ -75,6 +77,33 @@ def build_trace_repair_model(
             color=[0.90, 0.74, 0.22],
             label=f"/motherboard/via_pad_{idx}",
             yaw_rad=pyaw,
+        )
+
+    # Visual-only severed trace dark gap indicator + conductive silver-ink bridge segments (no collision)
+    vis_cfg = newton.ModelBuilder.ShapeConfig(has_shape_collision=False)
+    rot_q = wp.quat_from_axis_angle(wp.vec3(0.0, 0.0, 1.0), float(pyaw))
+    builder.add_shape_box(
+        body=-1,
+        xform=wp.transform(wp.vec3(mid_x, mid_y, pcb_top + 0.00105), rot_q),
+        hx=0.017,
+        hy=0.0022,
+        hz=0.00025,
+        cfg=vis_cfg,
+        color=[0.18, 0.12, 0.09],
+        label="/motherboard/trace_break_gap",
+    )
+    n_nodes = len(episode.trace_nodes_xy)
+    seg_hx = 0.020 / max(1, n_nodes)
+    for idx, (nx, ny) in enumerate(episode.trace_nodes_xy):
+        builder.add_shape_box(
+            body=-1,
+            xform=wp.transform(wp.vec3(nx, ny, pcb_top + 0.0014), rot_q),
+            hx=seg_hx,
+            hy=0.0024,
+            hz=0.00045,
+            cfg=vis_cfg,
+            color=[0.88, 0.92, 0.98],
+            label=f"/motherboard/trace_seg_{idx}",
         )
 
     # Adjacent ground/power rail keep-out trace (contact & short-circuit monitored)

@@ -312,7 +312,13 @@ def _build_visual_mirror(
 
     mj_model = spec.compile()
     mj_data = mujoco.MjData(mj_model)
-    return mj_model, mj_data
+    label_to_geom: dict[str, int] = {}
+    if shape_labels is not None:
+        for s in range(min(model.shape_count, len(shape_labels))):
+            gid = mujoco.mj_name2id(mj_model, mujoco.mjtObj.mjOBJ_GEOM, f"s_{s}")
+            if gid >= 0:
+                label_to_geom[str(shape_labels[s])] = int(gid)
+    return mj_model, mj_data, label_to_geom
 
 
 def _make_mjv_camera(cam: CameraSpec) -> mujoco.MjvCamera:
@@ -364,12 +370,106 @@ def _load_hud_font(size: int) -> Any:
     return ImageFont.load_default()
 
 
+def _draw_instrument_inset(
+    draw: Any,
+    frame_w: int,
+    frame_h: int,
+    inset: dict[str, Any],
+) -> None:
+    """Render a compact state-driven instrument view (heatmap, optical scope, or meter table)."""
+    kind = str(inset.get("kind", ""))
+    title = str(inset.get("title", "INSTRUMENT"))
+    font_xs = _load_hud_font(10)
+    font_sm = _load_hud_font(11)
+
+    if kind == "grid_heatmap":
+        cells = inset.get("cells", [])
+        rows = int(inset.get("rows", 3))
+        cols = int(inset.get("cols", 3))
+        footer = str(inset.get("footer", ""))
+        cell_w, cell_h = 54, 34
+        box_w = max(186, cols * cell_w + 18)
+        box_h = rows * cell_h + 52
+        x0, y0 = frame_w - box_w - 10, 10
+        draw.rounded_rectangle([x0, y0, x0 + box_w, y0 + box_h], radius=6, fill=(14, 18, 24, 220), outline=(70, 86, 106, 220))
+        draw.text((x0 + 8, y0 + 5), title, fill=(140, 200, 255, 255), font=font_sm)
+        for idx, cell in enumerate(cells):
+            r, c = divmod(idx, cols)
+            cx0 = x0 + 9 + c * cell_w
+            cy0 = y0 + 24 + r * cell_h
+            probed = bool(cell.get("probed", False))
+            val = float(cell.get("z_mm", 0.0))
+            if not probed:
+                bg = (36, 42, 52, 210)
+                txt = "---"
+            else:
+                # Blue (flat) -> amber (moderate bow) -> red (out-of-spec bow)
+                t = min(1.0, abs(val) / max(0.1, float(inset.get("tol_mm", 0.8))))
+                bg = (int(45 + 185 * t), int(150 - 95 * t), int(185 - 140 * t), 235)
+                txt = f"{val:+.2f}"
+            draw.rounded_rectangle([cx0, cy0, cx0 + cell_w - 4, cy0 + cell_h - 4], radius=3, fill=bg)
+            draw.text((cx0 + 5, cy0 + 8), txt, fill=(255, 255, 255, 255), font=font_xs)
+        if footer:
+            draw.text((x0 + 8, y0 + box_h - 17), footer, fill=(225, 232, 240, 245), font=font_xs)
+
+    elif kind == "optical_scope":
+        box_w, box_h = 200, 168
+        x0, y0 = frame_w - box_w - 10, 10
+        draw.rounded_rectangle([x0, y0, x0 + box_w, y0 + box_h], radius=6, fill=(14, 18, 24, 225), outline=(70, 86, 106, 220))
+        draw.text((x0 + 8, y0 + 5), title, fill=(140, 220, 255, 255), font=font_sm)
+        cx, cy = x0 + box_w // 2, y0 + 78
+        r_clad, r_core = 44, 16
+        # Fiber cladding + core rings
+        draw.ellipse([cx - r_clad, cy - r_clad, cx + r_clad, cy + r_clad], fill=(42, 56, 72, 255), outline=(145, 175, 205, 255), width=2)
+        draw.ellipse([cx - r_core, cy - r_core, cx + r_core, cy + r_core], fill=(78, 128, 178, 255), outline=(210, 235, 255, 255), width=1)
+        defect = str(inset.get("defect", "none"))
+        if defect == "scratch":
+            draw.line([cx - 28, cy - 14, cx + 26, cy + 16], fill=(255, 92, 92, 255), width=3)
+            draw.line([cx - 24, cy - 11, cx + 22, cy + 14], fill=(255, 220, 180, 255), width=1)
+        elif defect == "contamination":
+            for dx, dy, rad in ((-10, -6, 6), (8, 5, 8), (-4, 10, 5), (15, -9, 6), (-18, 3, 4)):
+                draw.ellipse([cx + dx - rad, cy + dy - rad, cx + dx + rad, cy + dy + rad], fill=(168, 126, 68, 235))
+        elif defect == "pit_chip":
+            draw.polygon([(cx + 6, cy - 12), (cx + 22, cy - 4), (cx + 14, cy + 10), (cx + 2, cy + 2)], fill=(235, 95, 65, 245))
+        elif defect == "idle":
+            draw.text((cx - 28, cy - 5), "NO LOCK", fill=(180, 190, 200, 220), font=font_xs)
+        line1 = str(inset.get("line1", ""))
+        line2 = str(inset.get("line2", ""))
+        if line1:
+            draw.text((x0 + 8, y0 + 130), line1, fill=(230, 238, 246, 250), font=font_xs)
+        if line2:
+            draw.text((x0 + 8, y0 + 146), line2, fill=(130, 235, 165, 250), font=font_xs)
+
+    elif kind == "meter_table":
+        rows_data = inset.get("rows", [])
+        footer = str(inset.get("footer", ""))
+        box_w = int(inset.get("width", 268))
+        box_h = 34 + len(rows_data) * 18 + (18 if footer else 6)
+        x0, y0 = frame_w - box_w - 10, 10
+        draw.rounded_rectangle([x0, y0, x0 + box_w, y0 + box_h], radius=6, fill=(14, 18, 24, 225), outline=(70, 86, 106, 220))
+        draw.text((x0 + 8, y0 + 5), title, fill=(250, 206, 86, 255), font=font_sm)
+        y = y0 + 24
+        for row in rows_data:
+            text = str(row.get("text", ""))
+            tone = str(row.get("tone", "normal"))
+            color = {
+                "fault": (255, 104, 104, 255),
+                "ok": (108, 232, 148, 255),
+                "dim": (150, 160, 174, 225),
+            }.get(tone, (232, 238, 245, 245))
+            draw.text((x0 + 8, y), text, fill=color, font=font_xs)
+            y += 18
+        if footer:
+            draw.text((x0 + 8, y + 2), footer, fill=(150, 215, 255, 250), font=font_xs)
+
+
 def _draw_state_hud(
     frame: np.ndarray,
     views: tuple[str, ...],
     panel_width: int,
     divider_px: int,
     hud: dict[str, str],
+    inset: dict[str, Any] | None = None,
 ) -> np.ndarray:
     """Overlay minimal, state-driven phase & telemetry annotations onto an RGB frame."""
     from PIL import Image, ImageDraw
@@ -422,6 +522,9 @@ def _draw_state_hud(
     if metrics_txt:
         draw.text((12, y0 + (23 if h >= 360 else 19)), metrics_txt, fill=(230, 236, 242, 235), font=font_sm)
 
+    if inset:
+        _draw_instrument_inset(draw, w, h, inset)
+
     composited = Image.alpha_composite(img, overlay).convert("RGB")
     return np.asarray(composited, dtype=np.uint8)
 
@@ -443,6 +546,7 @@ class NewtonVideoRecorder:
         self._model_id: int | None = None
         self._mj_model: mujoco.MjModel | None = None
         self._mj_data: mujoco.MjData | None = None
+        self._label_to_geom: dict[str, int] = {}
         self._renderer: mujoco.Renderer | None = None
         self._cameras: list[tuple[str, CameraSpec, mujoco.MjvCamera]] = []
         self._camera_fovys: list[float] = []
@@ -518,7 +622,7 @@ class NewtonVideoRecorder:
         self._cameras = resolved
         self._camera_fovys = fovys
 
-        self._mj_model, self._mj_data = _build_visual_mirror(model, self._cfg.width, self._cfg.height)
+        self._mj_model, self._mj_data, self._label_to_geom = _build_visual_mirror(model, self._cfg.width, self._cfg.height)
         self._renderer = mujoco.Renderer(self._mj_model, height=self._cfg.height, width=self._cfg.width)
         self._model_id = id(model)
 
@@ -539,6 +643,11 @@ class NewtonVideoRecorder:
             self._mj_data.mocap_pos[:] = bq[:, :3]
             self._mj_data.mocap_quat[:, 0] = bq[:, 6]
             self._mj_data.mocap_quat[:, 1:] = bq[:, 3:6]
+        if snapshot is not None and hasattr(env, "visual_state_updates"):
+            for label, rgba in env.visual_state_updates(snapshot).items():
+                gid = self._label_to_geom.get(label)
+                if gid is not None:
+                    self._mj_model.geom_rgba[gid] = rgba
         mujoco.mj_kinematics(self._mj_model, self._mj_data)
 
         panels: list[np.ndarray] = []
@@ -556,7 +665,8 @@ class NewtonVideoRecorder:
         frame = panels[0] if len(panels) == 1 else np.concatenate(panels, axis=1)
         if self._cfg.annotate and snapshot is not None and hasattr(env, "hud_telemetry"):
             hud = env.hud_telemetry(snapshot)
-            frame = _draw_state_hud(frame, self._cfg.views, self._cfg.width, self._cfg.divider_px, hud)
+            inset = env.hud_inset(snapshot) if hasattr(env, "hud_inset") else None
+            frame = _draw_state_hud(frame, self._cfg.views, self._cfg.width, self._cfg.divider_px, hud, inset=inset)
         assert self._proc is not None and self._proc.stdin is not None
         self._proc.stdin.write(np.ascontiguousarray(frame, dtype=np.uint8).tobytes())
         self._frames_written += 1

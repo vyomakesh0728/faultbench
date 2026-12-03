@@ -118,11 +118,83 @@ class PcbContaminationCorrosionRemovalEnv(NewtonTaskEnv):
             "closeup": CameraSpec(
                 name="closeup",
                 lookat=(px, py, 0.032),
-                distance=0.30,
-                elevation_deg=-36.0,
-                azimuth_deg=68.0,
-                fovy_deg=40.0,
+                distance=0.28,
+                elevation_deg=-26.0,
+                azimuth_deg=118.0,
+                fovy_deg=38.0,
             ),
+            "phase_closeup": CameraSpec(
+                name="phase_closeup",
+                lookat=(px, py, 0.032),
+                distance=0.24,
+                elevation_deg=-25.0,
+                azimuth_deg=118.0,
+                fovy_deg=38.0,
+            ),
+        }
+
+    def phase_camera_for_snapshot(self, snapshot: SceneSnapshot) -> CameraSpec:
+        ep = snapshot.episode
+        zx, zy = ep.zone_center_xy
+        dx, dy = ep.tool_dock_xy
+        tcp = snapshot.tcp_pos
+        d_dock = math.hypot(tcp[0] - dx, tcp[1] - dy)
+        d_zone = math.hypot(tcp[0] - zx, tcp[1] - zy)
+        if d_dock < d_zone and d_dock < 0.12 and snapshot.cleaning.mean_residue_ratio > 0.15:
+            return CameraSpec(
+                name="phase_closeup",
+                lookat=(dx, dy, 0.055),
+                distance=0.30,
+                elevation_deg=-26.0,
+                azimuth_deg=60.0,
+                fovy_deg=40.0,
+            )
+        return CameraSpec(
+            name="phase_closeup",
+            lookat=(zx, zy, self._cfg.workcell.pcb_top_z + 0.010),
+            distance=0.24,
+            elevation_deg=-25.0,
+            azimuth_deg=118.0,
+            fovy_deg=38.0,
+        )
+
+    def visual_state_updates(self, snapshot: SceneSnapshot) -> dict[str, tuple[float, float, float, float]]:
+        """Fade each spatial corrosion cell from full contamination color to transparent clean PCB."""
+        from faultbench_tasks.pcb_repair.pcb_contamination_corrosion_removal.scene import _CONTAM_COLORS
+
+        rgb = _CONTAM_COLORS[snapshot.episode.contamination_type]
+        updates: dict[str, tuple[float, float, float, float]] = {}
+        for idx, res in enumerate(snapshot.cleaning.cell_residues):
+            alpha = 0.0 if res < 0.06 else min(0.96, 0.15 + 0.85 * float(res))
+            updates[f"/pcb/contam_cell_{idx}"] = (float(rgb[0]), float(rgb[1]), float(rgb[2]), alpha)
+        return updates
+
+    def hud_telemetry(self, snapshot: SceneSnapshot) -> dict[str, str]:
+        ep = snapshot.episode
+        res_pct = snapshot.cleaning.mean_residue_ratio * 100.0
+        if res_pct <= 12.0 and snapshot.tcp_pos[2] > 0.18:
+            phase = "VERIFIED COMPLETE"
+            rep = evaluate_rubric(snapshot, ep, self._cfg.rubric)
+            passed_n = sum(1 for c in rep.criteria if c.passed)
+            status = f"{'PASS' if rep.passed else 'FAIL'} {passed_n}/{len(rep.criteria)}"
+        elif res_pct <= 12.0:
+            phase = "RETURN SWAB"
+            status = ""
+        elif snapshot.tool_grasped_ever:
+            phase = "SCRUB CORROSION"
+            status = ""
+        else:
+            phase = "PICK IPA SWAB"
+            status = ""
+        return {
+            "phase": phase,
+            "phase_key": phase,
+            "context": f"t={snapshot.sim_time_s:5.2f}s | {ep.zone.value} | {ep.contamination_type.value}",
+            "metrics": (
+                f"Contamination {res_pct:4.1f}%  |  WipeF {snapshot.cleaning.peak_wipe_force_n:4.2f} N  |  "
+                f"SMDF {snapshot.cleaning.peak_smd_contact_force_n:4.2f} N"
+            ),
+            "status": status,
         }
 
     def reset(self, seed: int) -> SceneSnapshot:

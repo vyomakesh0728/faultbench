@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass
 
 import newton
+import warp as wp
 
 from faultbench.sim.dual_fr3 import FR3ArmHandles
 from faultbench_tasks.pcb_repair._common import (
@@ -92,6 +93,24 @@ def build_capacitor_repair_model(
         label=cathode_lbl,
         yaw_rad=pyaw,
     )
+
+    # Visual-only metallic solder joint fillets (alpha driven by live solder telemetry, no collision)
+    vis_cfg = newton.ModelBuilder.ShapeConfig(has_shape_collision=False)
+    rot_q = wp.quat_from_axis_angle(wp.vec3(0.0, 0.0, 1.0), float(pyaw))
+    for fillet_lbl, pad_xy in (
+        ("/pcb/anode_solder_fillet", episode.anode_pad_xy),
+        ("/pcb/cathode_solder_fillet", episode.cathode_pad_xy),
+    ):
+        builder.add_shape_box(
+            body=-1,
+            xform=wp.transform(wp.vec3(pad_xy[0], pad_xy[1], pcb_top + 0.0022), rot_q),
+            hx=0.0056,
+            hy=0.0096,
+            hz=0.0014,
+            cfg=vis_cfg,
+            color=[0.86, 0.90, 0.95],
+            label=fillet_lbl,
+        )
 
     # Adjacent keep-out MOSFET / controller IC blocks (clear of open FR3 jaws during cap pick/place)
     ic_labels: list[str] = []

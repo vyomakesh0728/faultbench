@@ -201,9 +201,14 @@ def infer_task_phase(snapshot: SceneSnapshot) -> TaskPhase:
     """Infer current manipulation stage strictly from live physics state."""
     target_fin = snapshot.fins[snapshot.episode.target_fin_index]
     restored = abs(target_fin.rest_angle_rad) <= 0.065 and abs(target_fin.angle_rad) <= 0.065
-    if restored and snapshot.grasp.holding is None and snapshot.gripper_width >= 0.025:
-        return TaskPhase.COMPLETE
-    if restored and snapshot.grasp.holding == "straightener_tool":
+    cx, cy = snapshot.episode.tool_cradle_xy
+    tool_in_cradle = (
+        math.hypot(snapshot.tool_pose.pos[0] - cx, snapshot.tool_pose.pos[1] - cy) <= 0.032
+        and snapshot.tool_pose.pos[2] >= snapshot.episode.cradle_top_z + 0.025
+    )
+    if restored:
+        if tool_in_cradle and snapshot.grasp.holding is None and snapshot.gripper_width >= 0.025:
+            return TaskPhase.COMPLETE
         return TaskPhase.RETURN_TOOL
     if snapshot.grasp.holding == "straightener_tool":
         return TaskPhase.RESHAPE_FIN

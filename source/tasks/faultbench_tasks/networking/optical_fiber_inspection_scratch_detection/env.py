@@ -114,10 +114,10 @@ class OpticalFiberInspectionEnv(NewtonTaskEnv):
         ep = snapshot.episode
         phase = infer_task_phase(snapshot)
         if phase == TaskPhase.PICK_SCOPE:
-            return CameraSpec("phase_closeup", (ep.scope_dock_xy[0], ep.scope_dock_xy[1], 0.055), 0.34, -34.0, 66.0, 40.0)
+            return CameraSpec("phase_closeup", (ep.scope_dock_xy[0], ep.scope_dock_xy[1], 0.055), 0.30, -26.0, 64.0, 40.0)
         if phase in (TaskPhase.SCAN_FERRULES, TaskPhase.LOCALIZE_DEFECT):
-            return CameraSpec("phase_closeup", (ep.fiber_panel_xy[0], ep.fiber_panel_xy[1], 0.060), 0.36, -32.0, 74.0, 40.0)
-        return CameraSpec("phase_closeup", (ep.console_xy[0], ep.console_xy[1], 0.045), 0.36, -38.0, 82.0, 40.0)
+            return CameraSpec("phase_closeup", (ep.fiber_panel_xy[0], ep.fiber_panel_xy[1], 0.052), 0.28, -24.0, 118.0, 38.0)
+        return CameraSpec("phase_closeup", (ep.console_xy[0], ep.console_xy[1], 0.045), 0.32, -28.0, 114.0, 40.0)
 
     def hud_telemetry(self, snapshot: SceneSnapshot) -> dict[str, str]:
         ep = snapshot.episode
@@ -138,7 +138,7 @@ class OpticalFiberInspectionEnv(NewtonTaskEnv):
         return {
             "phase": labels[phase],
             "phase_key": phase.value,
-            "context": f"t={snapshot.sim_time_s:5.2f}s | {ep.fiber_type.value} | {ep.defect_port_id} | {ep.defect_class.value}",
+            "context": f"t={snapshot.sim_time_s:5.2f}s | {ep.fiber_type.value} | Keys: SCRATCH / CHIP / CONTAM",
             "metrics": (
                 f"Scanned={len(tel.ports_scanned)}/3  |  "
                 f"Focus={tel.localization_focus_quality:.2f}  |  "
@@ -146,6 +146,59 @@ class OpticalFiberInspectionEnv(NewtonTaskEnv):
                 f"FerruleF={tel.peak_ferrule_contact_force_n:.2f}N"
             ),
             "status": status,
+        }
+
+    def hud_inset(self, snapshot: SceneSnapshot) -> dict[str, object]:
+        """Return live magnified optical end-face inspection view driven by lens alignment."""
+        ep = snapshot.episode
+        tel = snapshot.telemetry
+        lx, ly, lz = snapshot.lens_tip_pos
+        focus_map = dict(tel.best_focus_quality_by_port)
+
+        # Show live port under the scope lens, or hold the localized defect view during classification
+        active_port = None
+        best_dist = 0.026
+        for port in ep.ports:
+            d = math.hypot(lx - port.world_xy[0], ly - port.world_xy[1])
+            if d < best_dist and (lz - port.top_z) <= 0.085:
+                best_dist = d
+                active_port = port
+
+        if active_port is None and tel.localization_triggered and tel.localized_port_id is not None:
+            for port in ep.ports:
+                if port.port_id == tel.localized_port_id:
+                    active_port = port
+                    break
+
+        defect_map = {
+            DefectClass.CORE_SCRATCH: "scratch",
+            DefectClass.CONTAMINATION: "contamination",
+            DefectClass.CLADDING_CHIP: "pit_chip",
+        }
+        if active_port is None:
+            defect_key = "idle"
+            line1 = f"Scanned: {len(tel.ports_scanned)}/3 ports"
+            line2 = "Aligning scope..."
+        else:
+            f_q = focus_map.get(active_port.port_id, tel.localization_focus_quality)
+            if active_port.has_defect and active_port.defect_class is not None:
+                defect_key = defect_map[active_port.defect_class]
+                cls_label = active_port.defect_class.value.upper()
+            else:
+                defect_key = "none"
+                cls_label = "CLEAN PASS"
+            line1 = f"{active_port.port_id.upper()} | Focus {f_q:.2f}"
+            if tel.pressed_classes:
+                line2 = f"Selected: {tel.pressed_classes[-1].value.upper()}"
+            else:
+                line2 = f"Finding: {cls_label}"
+
+        return {
+            "kind": "optical_scope",
+            "title": "FIBER END-FACE SCOPE",
+            "defect": defect_key,
+            "line1": line1,
+            "line2": line2,
         }
 
     def reset(self, seed: int) -> SceneSnapshot:

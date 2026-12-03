@@ -123,11 +123,97 @@ class CapacitorReplacementMicrosolderingEnv(NewtonTaskEnv):
             "closeup": CameraSpec(
                 name="closeup",
                 lookat=(px, py, 0.032),
-                distance=0.32,
-                elevation_deg=-35.0,
-                azimuth_deg=68.0,
-                fovy_deg=40.0,
+                distance=0.28,
+                elevation_deg=-26.0,
+                azimuth_deg=118.0,
+                fovy_deg=38.0,
             ),
+            "phase_closeup": CameraSpec(
+                name="phase_closeup",
+                lookat=(px, py, 0.032),
+                distance=0.25,
+                elevation_deg=-24.0,
+                azimuth_deg=118.0,
+                fovy_deg=38.0,
+            ),
+        }
+
+    def phase_camera_for_snapshot(self, snapshot: SceneSnapshot) -> CameraSpec:
+        ep = snapshot.episode
+        sx, sy = ep.target_site_xy
+        tx, ty = ep.tray_xy
+        ix, iy = ep.iron_dock_xy
+        tcp = snapshot.tcp_pos
+        d_tray = math.hypot(tcp[0] - tx, tcp[1] - ty)
+        d_iron = math.hypot(tcp[0] - ix, tcp[1] - iy)
+        d_site = math.hypot(tcp[0] - sx, tcp[1] - sy)
+        if d_tray < min(d_site, d_iron) and d_tray < 0.14:
+            return CameraSpec(
+                name="phase_closeup",
+                lookat=(tx, ty, 0.032),
+                distance=0.32,
+                elevation_deg=-28.0,
+                azimuth_deg=110.0,
+                fovy_deg=40.0,
+            )
+        if d_iron < min(d_site, d_tray) and d_iron < 0.12 and not (
+            snapshot.solder.anode_soldered and snapshot.solder.cathode_soldered and tcp[2] > 0.20
+        ):
+            return CameraSpec(
+                name="phase_closeup",
+                lookat=(ix, iy, 0.055),
+                distance=0.30,
+                elevation_deg=-26.0,
+                azimuth_deg=60.0,
+                fovy_deg=40.0,
+            )
+        return CameraSpec(
+            name="phase_closeup",
+            lookat=(sx, sy, self._cfg.workcell.pcb_top_z + 0.012),
+            distance=0.24,
+            elevation_deg=-24.0,
+            azimuth_deg=120.0,
+            fovy_deg=38.0,
+        )
+
+    def visual_state_updates(self, snapshot: SceneSnapshot) -> dict[str, tuple[float, float, float, float]]:
+        """Render visible shiny silver solder fillets once each capacitor terminal is soldered."""
+        s = snapshot.solder
+        fillet_rgba = (0.90, 0.24, 0.20, 0.96) if s.solder_bridge_detected else (0.86, 0.91, 0.96, 0.98)
+        hidden = (0.86, 0.91, 0.96, 0.0)
+        return {
+            "/pcb/anode_solder_fillet": fillet_rgba if s.anode_soldered else hidden,
+            "/pcb/cathode_solder_fillet": fillet_rgba if s.cathode_soldered else hidden,
+        }
+
+    def hud_telemetry(self, snapshot: SceneSnapshot) -> dict[str, str]:
+        ep = snapshot.episode
+        s = snapshot.solder
+        both = s.anode_soldered and s.cathode_soldered
+        if both and snapshot.tcp_pos[2] > 0.18:
+            phase = "VERIFIED COMPLETE"
+            rep = evaluate_rubric(snapshot, ep, self._cfg.rubric)
+            passed_n = sum(1 for c in rep.criteria if c.passed)
+            status = f"{'PASS' if rep.passed else 'FAIL'} {passed_n}/{len(rep.criteria)}"
+        elif s.anode_soldered or s.cathode_soldered or snapshot.iron_grasped:
+            phase = "RETURN IRON" if both else "SOLDER TERMINALS"
+            status = ""
+        elif snapshot.fresh_cap_grasped:
+            phase = "PLACE FRESH CAP"
+            status = ""
+        else:
+            phase = "REMOVE DAMAGED CAP"
+            status = ""
+        cont = "PASS" if (both and not s.solder_bridge_detected) else ("SHORT" if s.solder_bridge_detected else "OPEN")
+        return {
+            "phase": phase,
+            "phase_key": phase,
+            "context": f"t={snapshot.sim_time_s:5.2f}s | {ep.target_site_id.value} | {ep.required_rating.value}",
+            "metrics": (
+                f"Anode {'OK' if s.anode_soldered else '--'}  |  Cathode {'OK' if s.cathode_soldered else '--'}  |  "
+                f"Continuity {cont}  |  SolderF {s.peak_solder_contact_force_n:4.2f} N"
+            ),
+            "status": status,
         }
 
     def reset(self, seed: int) -> SceneSnapshot:

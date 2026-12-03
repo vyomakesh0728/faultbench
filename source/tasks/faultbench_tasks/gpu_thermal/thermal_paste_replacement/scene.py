@@ -7,6 +7,7 @@ thermal paste syringe dispenser tool.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import newton
@@ -195,6 +196,32 @@ def build_thermal_paste_model(
         str(catalog.get("gpu_pcb_assembly").path),
         xform=_yaw_xform(episode.pcb_xy[0], episode.pcb_xy[1], 0.0, episode.pcb_yaw_rad),
     )
+
+    # Visual-only 6x6 thermal paste film cells on top of the GPU die (no collision, driven by paste_grid)
+    n_grid = cfg.paste.grid_size
+    die_w, die_h = episode.die_size_xy
+    cell_hx = 0.48 * (die_w / n_grid)
+    cell_hy = 0.48 * (die_h / n_grid)
+    vis_cfg = newton.ModelBuilder.ShapeConfig(has_shape_collision=False)
+    cos_y = math.cos(episode.pcb_yaw_rad)
+    sin_y = math.sin(episode.pcb_yaw_rad)
+    rot_q = wp.quat_from_axis_angle(wp.vec3(0.0, 0.0, 1.0), float(episode.pcb_yaw_rad))
+    for r in range(n_grid):
+        ly = -0.5 * die_h + (r + 0.5) * (die_h / n_grid)
+        for c in range(n_grid):
+            lx = -0.5 * die_w + (c + 0.5) * (die_w / n_grid)
+            wx = episode.pcb_xy[0] + cos_y * lx - sin_y * ly
+            wy = episode.pcb_xy[1] + sin_y * lx + cos_y * ly
+            builder.add_shape_box(
+                body=-1,
+                xform=wp.transform(wp.vec3(wx, wy, episode.die_top_z + 0.0007), rot_q),
+                hx=cell_hx,
+                hy=cell_hy,
+                hz=0.0005,
+                cfg=vis_cfg,
+                color=[0.62, 0.44, 0.24],
+                label=f"/GpuDiePaste/Cell_{r}_{c}",
+            )
 
     # Static tool cradles
     _add_tool_cradle(builder, "WipeCradle", episode.wipe_cradle_xy, episode.cradle_top_z, [0.22, 0.24, 0.28])

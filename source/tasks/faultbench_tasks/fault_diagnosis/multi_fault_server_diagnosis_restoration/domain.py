@@ -34,6 +34,7 @@ class FaultPair(str, Enum):
 class TaskPhase(str, Enum):
     """State-derived restoration stage inferred strictly from live physics state."""
 
+    INITIAL_DIAGNOSTICS = "INITIAL POST CHECK"
     DIAGNOSE_AND_RECOVER_DIMM = "RECOVER FAULTY DIMM"
     DIAGNOSE_AND_RECOVER_FAN = "RECOVER FAULTY FAN"
     RESET_POWER_BREAKER = "RESET POWER BREAKER"
@@ -185,6 +186,8 @@ def infer_task_phase(snapshot: SceneSnapshot) -> TaskPhase:
     tel = snapshot.telemetry
     if tel.diagnostics_passed:
         return TaskPhase.COMPLETE
+    if tel.diagnostics_run_count == 0:
+        return TaskPhase.INITIAL_DIAGNOSTICS
     if ep.dimm_fault:
         spare_d = math.hypot(
             snapshot.spare_dimm_pose.pos[0] - ep.dimm_bay_xy[0],

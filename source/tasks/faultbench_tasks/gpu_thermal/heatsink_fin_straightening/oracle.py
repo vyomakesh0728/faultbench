@@ -183,11 +183,12 @@ class SingleFR3HeatsinkOracle:
         move_to("RESHAPE_FIN", (rx, ry, tcp_engage_z), q_down_hs, close_g, 16)
         move_to("RESHAPE_FIN", (rx, ry, tcp_above_hs_z), q_down_hs, close_g, 18)
 
-        # Stage 3: Return straightening tool to slotted cradle and retract to ready pose
+        # Stage 3: Return straightening tool into 4-walled slotted cradle and retract to ready pose
         move_to("RETURN_TOOL", (cx, cy, hover_z), q_down_0, close_g, 22)
-        move_to("RETURN_TOOL", (cx, cy, cradle_grasp_z + 0.001), q_down_0, close_g, 18)
-        hold("RETURN_TOOL", open_g, 12)
-        move_to("RETURN_TOOL", (cx, cy, hover_z), q_down_0, open_g, 16)
+        move_to("RETURN_TOOL", (cx, cy, cradle_grasp_z + 0.002), q_down_0, close_g, 20)
+        hold("RETURN_TOOL", close_g, 6)
+        hold("RETURN_TOOL", open_g, 14)
+        move_to("RETURN_TOOL", (cx, cy, hover_z), q_down_0, open_g, 18)
 
         self._segments.append(_JointSegment("COMPLETE", cur_q, mount.ready_arm_q, open_g, 20))
         cur_q = mount.ready_arm_q

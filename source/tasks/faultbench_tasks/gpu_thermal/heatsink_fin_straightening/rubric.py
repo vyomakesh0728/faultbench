@@ -58,18 +58,19 @@ def evaluate_rubric(
     # 5. Neighboring non-target fins remained undamaged / unbent
     neighbor_ok = telemetry.max_neighbor_angle_rad <= cfg.max_neighbor_angle_rad
 
-    # 6. Stage integrity: tool grasped via finger SensorContact, zero drops, parked clear of heatsink
+    # 6. Stage integrity: tool grasped via finger SensorContact, zero drops, stored upright in cradle
     drop_count = len(audit.unintended_drops)
-    tool_dist_to_hs = math.hypot(
-        snapshot.tool_pose.pos[0] - episode.heatsink_xy[0],
-        snapshot.tool_pose.pos[1] - episode.heatsink_xy[1],
+    cx, cy = episode.tool_cradle_xy
+    tool_dist_to_cradle = math.hypot(snapshot.tool_pose.pos[0] - cx, snapshot.tool_pose.pos[1] - cy)
+    tool_in_cradle = (
+        tool_dist_to_cradle <= 0.030
+        and snapshot.tool_pose.pos[2] >= episode.cradle_top_z + 0.025
     )
-    tool_clear = tool_dist_to_hs >= 0.11
     released_ok = snapshot.grasp.holding is None and snapshot.gripper_width >= 0.022
     stage_ok = (
         drop_count == 0
         and audit.tool_grasped
-        and tool_clear
+        and tool_in_cradle
         and released_ok
     )
 
@@ -116,10 +117,11 @@ def evaluate_rubric(
             name="stage_integrity",
             passed=stage_ok,
             value=float(drop_count),
-            threshold="0 drops, tool grasped, parked clear of heatsink & released",
+            threshold="0 drops, tool grasped, stored upright in cradle & released",
             detail=(
                 f"drops={drop_count}, tool_grasped={audit.tool_grasped}, "
-                f"tool_clear={tool_clear} ({tool_dist_to_hs * 1000.0:.1f} mm), released={released_ok}"
+                f"tool_in_cradle={tool_in_cradle} (dist={tool_dist_to_cradle * 1000.0:.1f} mm, "
+                f"z={snapshot.tool_pose.pos[2] * 1000.0:.1f} mm), released={released_ok}"
             ),
         ),
     )

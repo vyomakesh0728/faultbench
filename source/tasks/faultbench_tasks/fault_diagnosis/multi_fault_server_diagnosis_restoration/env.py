@@ -159,31 +159,40 @@ class MultiFaultServerRestorationEnv(NewtonTaskEnv):
     def phase_camera_for_snapshot(self, snapshot: SceneSnapshot) -> CameraSpec:
         ep = snapshot.episode
         phase = infer_task_phase(snapshot)
+        if phase == TaskPhase.INITIAL_DIAGNOSTICS:
+            return CameraSpec(
+                name="phase_closeup",
+                lookat=(ep.diag_btn_xy[0] - 0.02, ep.diag_btn_xy[1], 0.045),
+                distance=0.34,
+                elevation_deg=-30.0,
+                azimuth_deg=110.0,
+                fovy_deg=40.0,
+            )
         if phase == TaskPhase.DIAGNOSE_AND_RECOVER_DIMM:
             return CameraSpec(
                 name="phase_closeup",
-                lookat=(ep.dimm_bay_xy[0] - 0.01, ep.dimm_bay_xy[1] - 0.04, 0.055),
-                distance=0.46,
-                elevation_deg=-36.0,
-                azimuth_deg=68.0,
+                lookat=(ep.dimm_bay_xy[0] - 0.01, ep.dimm_bay_xy[1] - 0.03, 0.055),
+                distance=0.44,
+                elevation_deg=-28.0,
+                azimuth_deg=64.0,
                 fovy_deg=42.0,
             )
         if phase == TaskPhase.DIAGNOSE_AND_RECOVER_FAN:
             return CameraSpec(
                 name="phase_closeup",
-                lookat=(ep.fan_bay_xy[0] + 0.01, ep.fan_bay_xy[1] - 0.04, 0.055),
-                distance=0.46,
-                elevation_deg=-36.0,
-                azimuth_deg=112.0,
+                lookat=(ep.fan_bay_xy[0] + 0.01, ep.fan_bay_xy[1] - 0.03, 0.055),
+                distance=0.44,
+                elevation_deg=-28.0,
+                azimuth_deg=116.0,
                 fovy_deg=42.0,
             )
         return CameraSpec(
             name="phase_closeup",
             lookat=(ep.chassis_xy[0], ep.chassis_xy[1] - 0.04, 0.05),
-            distance=0.42,
-            elevation_deg=-38.0,
-            azimuth_deg=86.0,
-            fovy_deg=42.0,
+            distance=0.40,
+            elevation_deg=-30.0,
+            azimuth_deg=108.0,
+            fovy_deg=40.0,
         )
 
     def hud_telemetry(self, snapshot: SceneSnapshot) -> dict[str, str]:
@@ -191,10 +200,11 @@ class MultiFaultServerRestorationEnv(NewtonTaskEnv):
         tel = snapshot.telemetry
         phase = infer_task_phase(snapshot)
         phase_labels = {
-            TaskPhase.DIAGNOSE_AND_RECOVER_DIMM: "1/4 SWAP FAULTY DIMM",
-            TaskPhase.DIAGNOSE_AND_RECOVER_FAN: "2/4 SWAP FAULTY FAN",
-            TaskPhase.RESET_POWER_BREAKER: "3/4 RESET POWER BREAKER",
-            TaskPhase.RUN_SERVER_DIAGNOSTICS: "4/4 RUN SERVER POST",
+            TaskPhase.INITIAL_DIAGNOSTICS: "1/5 INITIAL POST DIAGNOSIS",
+            TaskPhase.DIAGNOSE_AND_RECOVER_DIMM: "2/5 SWAP FAULTY DIMM",
+            TaskPhase.DIAGNOSE_AND_RECOVER_FAN: "3/5 SWAP FAULTY FAN",
+            TaskPhase.RESET_POWER_BREAKER: "4/5 RESET POWER BREAKER",
+            TaskPhase.RUN_SERVER_DIAGNOSTICS: "5/5 VERIFY SERVER POST",
             TaskPhase.COMPLETE: "COMPLETE",
         }
         status = ""
@@ -202,19 +212,62 @@ class MultiFaultServerRestorationEnv(NewtonTaskEnv):
             rep = evaluate_rubric(snapshot, ep, self._cfg.rubric)
             passed_n = sum(1 for c in rep.criteria if c.passed)
             status = f"{'PASS' if rep.passed else 'FAIL'} {passed_n}/{len(rep.criteria)}"
+        post_state = (
+            "PASS"
+            if tel.diagnostics_passed
+            else ("FAIL (FAULTS)" if tel.diagnostics_run_count >= 1 else "PENDING")
+        )
         return {
             "phase": phase_labels[phase],
             "phase_key": phase.value,
-            "context": (
-                f"t={snapshot.sim_time_s:5.2f}s | faults={ep.fault_pair.value} | "
-                f"POST={'PASS' if tel.diagnostics_passed else 'PENDING'}"
-            ),
+            "context": f"t={snapshot.sim_time_s:5.2f}s | POST={post_state}",
             "metrics": (
                 f"Breaker={tel.breaker_q_m * 1000:.1f}mm | "
                 f"CPU_F={tel.peak_cpu_keepout_force_n:.2f}N | "
                 f"POST_Runs={tel.diagnostics_run_count} | Drops={tel.unintended_drops}"
             ),
             "status": status,
+        }
+
+    def hud_inset(self, snapshot: SceneSnapshot) -> dict[str, object]:
+        """Return live server BMC / POST diagnostic status log for the instrument inset."""
+        ep = snapshot.episode
+        tel = snapshot.telemetry
+        if tel.diagnostics_run_count == 0:
+            rows = [
+                {"text": "SUBSYSTEM      STATUS", "tone": "dim"},
+                {"text": "DIMM SLOT A    UNCHECKED", "tone": "dim"},
+                {"text": "COOLING FAN    UNCHECKED", "tone": "dim"},
+                {"text": "PWR BREAKER    UNCHECKED", "tone": "dim"},
+            ]
+            footer = "Press POST btn to diagnose"
+        else:
+            d_ok, f_ok, b_ok, _ = evaluate_subsystem_health(snapshot, ep, self._cfg.rubric)
+            rows = [
+                {"text": "SUBSYSTEM      STATUS", "tone": "dim"},
+                {
+                    "text": f"DIMM SLOT A    {'OK' if d_ok else 'FAULT (ECC)'}",
+                    "tone": "ok" if d_ok else "fault",
+                },
+                {
+                    "text": f"COOLING FAN    {'OK' if f_ok else 'FAULT (RPM=0)'}",
+                    "tone": "ok" if f_ok else "fault",
+                },
+                {
+                    "text": f"PWR BREAKER    {'ENGAGED' if b_ok else 'TRIPPED'}",
+                    "tone": "ok" if b_ok else "fault",
+                },
+            ]
+            if tel.diagnostics_passed:
+                footer = f"POST #{tel.diagnostics_run_count}: ALL SYSTEMS PASS"
+            else:
+                footer = f"POST #{tel.diagnostics_run_count}: FAIL - REPAIR FAULTS"
+        return {
+            "kind": "meter_table",
+            "title": "SERVER BMC / POST LOG",
+            "width": 258,
+            "rows": rows,
+            "footer": footer,
         }
 
     def reset(self, seed: int) -> SceneSnapshot:

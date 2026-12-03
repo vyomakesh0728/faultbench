@@ -113,24 +113,35 @@ def _add_slotted_tool_cradle(
     builder.add_shape_box(
         body=-1,
         xform=wp.transform(wp.vec3(cx, cy, 0.5 * cradle_top_z), wp.quat_identity()),
-        hx=0.032,
-        hy=0.030,
+        hx=0.036,
+        hy=0.032,
         hz=0.5 * cradle_top_z,
         cfg=cfg,
         color=[0.22, 0.24, 0.28],
         label="/ToolCradle/Floor",
     )
-    # Flanking guide rails leaving a 6.4 mm slot for the 3.6 mm blade
+    # 4-walled CNC pocket holding the straightening blade securely upright (inner pocket: +-12.5 mm X, +-20 mm Y)
     for side, sign in (("West", -1.0), ("East", 1.0)):
         builder.add_shape_box(
             body=-1,
-            xform=wp.transform(wp.vec3(cx + sign * 0.0132, cy, cradle_top_z + 0.009), wp.quat_identity()),
-            hx=0.010,
-            hy=0.026,
-            hz=0.009,
+            xform=wp.transform(wp.vec3(cx + sign * 0.0215, cy, cradle_top_z + 0.013), wp.quat_identity()),
+            hx=0.0090,
+            hy=0.028,
+            hz=0.013,
             cfg=cfg,
             color=[0.30, 0.33, 0.38],
             label=f"/ToolCradle/Rail{side}",
+        )
+    for side, sign in (("South", -1.0), ("North", 1.0)):
+        builder.add_shape_box(
+            body=-1,
+            xform=wp.transform(wp.vec3(cx, cy + sign * 0.024, cradle_top_z + 0.013), wp.quat_identity()),
+            hx=0.0125,
+            hy=0.004,
+            hz=0.013,
+            cfg=cfg,
+            color=[0.28, 0.31, 0.36],
+            label=f"/ToolCradle/Wall{side}",
         )
 
 
