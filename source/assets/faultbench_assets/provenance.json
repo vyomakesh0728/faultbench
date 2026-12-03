@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "benchmark": "FaultBench",
+  "hero_task": "gpu_thermal/vram_thermal_pad_replacement",
+  "assets": {
+    "gpu_pcb_assembly": {
+      "product_name": "Gigabyte GeForce RTX 3090 / NVIDIA GA102-300-A1 Bare GPU PCB",
+      "product_id": "GV-N3090-GA102-PCB",
+      "source": "Sketchfab",
+      "model_id": "0eeef36c440f44f586501532dd61bba0",
+      "source_url": "https://sketchfab.com/3d-models/pcb-nvidia-rtx-4090-graphic-card-0eeef36c440f44f586501532dd61bba0",
+      "author": "damongraphics",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "usd_path": "usd/gpu_pcb/gpu_pcb_assembly.usda"
+    },
+    "vram_modules": {
+      "product_name": "Micron GDDR6X SGRAM FBGA-180 (12x on-board modules)",
+      "product_id": "MT61K256M32JE-19G",
+      "package_dimensions_mm": [12.0, 14.0, 0.6],
+      "source": "Embedded in Sketchfab model 0eeef36c440f44f586501532dd61bba0 (Fracture_999_323..334)",
+      "license": "CC-BY-4.0"
+    },
+    "gpu_silicon_die": {
+      "product_name": "NVIDIA GA102-300-A1 GPU Silicon Die + Retention Shim",
+      "product_id": "GA102-300-A1",
+      "source": "Embedded in Sketchfab model 0eeef36c440f44f586501532dd61bba0 (Fracture_48, Fracture_49)",
+      "license": "CC-BY-4.0"
+    },
+    "thermal_pad_1p0mm": {
+      "product_name": "Gelid Solutions GP-Extreme Thermal Pad 1.0 mm (12 W/mK, Shore 00-35)",
+      "product_id": "TP-GP01-B",
+      "thickness_mm": 1.0,
+      "usd_path": "usd/thermal_pads/thermal_pad_1p0mm.usda"
+    },
+    "thermal_pad_1p5mm": {
+      "product_name": "Gelid Solutions GP-Extreme Thermal Pad 1.5 mm (12 W/mK, Shore 00-35)",
+      "product_id": "TP-GP01-C",
+      "thickness_mm": 1.5,
+      "usd_path": "usd/thermal_pads/thermal_pad_1p5mm.usda"
+    },
+    "thermal_pad_2p0mm": {
+      "product_name": "Gelid Solutions GP-Extreme Thermal Pad 2.0 mm (12 W/mK, Shore 00-35)",
+      "product_id": "TP-GP01-D",
+      "thickness_mm": 2.0,
+      "usd_path": "usd/thermal_pads/thermal_pad_2p0mm.usda"
+    },
+    "dual_robot_arms": {
+      "product_name": "Franka Robotics Research 3 (FR3) 7-DOF Arm + Hand (Dual Workcell)",
+      "product_id": "FRANKA-FR3-DUAL",
+      "source": "newton-assets / franka_emika_panda",
+      "license": "Apache-2.0"
+    }
+  }
+}

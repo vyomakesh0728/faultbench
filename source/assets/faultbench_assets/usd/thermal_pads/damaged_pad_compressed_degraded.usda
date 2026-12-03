@@ -47,11 +47,11 @@ def Xform "DamagedThermalPad_compressed_degraded" (
         prepend apiSchemas = ["MaterialBindingAPI"]
     )
     {
-        float3[] extent = [(-0.01425, -0.01045, -0.00055), (0.01425, 0.01034, 0.00055)]
+        float3[] extent = [(-0.0114, -0.01045, -0.00055), (0.0114, 0.01034, 0.00055)]
         int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
         int[] faceVertexIndices = [7, 4, 6, 3, 2, 0, 6, 4, 5, 2, 1, 0, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]
         rel material:binding = </DamagedThermalPad_compressed_degraded/Looks/Degraded_compressed_degraded>
-        point3f[] points = [(-0.01425, -0.01012, -0.00055), (0.01425, -0.01045, -0.00055), (0.0138, 0.0099, -0.00055), (-0.0138, 0.01034, -0.00055), (-0.01425, -0.01012, 0.00055), (0.01425, -0.01045, 0.00055), (0.0138, 0.0099, 0.00055), (-0.0138, 0.01034, 0.00055)]
+        point3f[] points = [(-0.0114, -0.01012, -0.00055), (0.0114, -0.01045, -0.00055), (0.01104, 0.0099, -0.00055), (-0.01104, 0.01034, -0.00055), (-0.0114, -0.01012, 0.00055), (0.0114, -0.01045, 0.00055), (0.01104, 0.0099, 0.00055), (-0.01104, 0.01034, 0.00055)]
         uniform token subdivisionScheme = "none"
     }
 
@@ -64,7 +64,7 @@ def Xform "DamagedThermalPad_compressed_degraded" (
         )
         uniform token purpose = "guide"
         double size = 1
-        float3 xformOp:scale = (0.0276, 0.02024, 0.0011)
+        float3 xformOp:scale = (0.02208, 0.02024, 0.0011)
         uniform token[] xformOpOrder = ["xformOp:scale"]
     }
 }

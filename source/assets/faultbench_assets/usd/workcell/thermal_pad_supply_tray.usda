@@ -75,7 +75,7 @@ def Xform "ThermalPadSupplyTray"
             bindMaterialAs = "weakerThanDescendants"
         )
         double size = 1
-        float3 xformOp:scale = (0.026, 0.01, 0.02)
+        float3 xformOp:scale = (0.022, 0.01, 0.02)
         double3 xformOp:translate = (0, -0.068, 0.026000000000000002)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
@@ -89,7 +89,7 @@ def Xform "ThermalPadSupplyTray"
             bindMaterialAs = "weakerThanDescendants"
         )
         double size = 1
-        float3 xformOp:scale = (0.026, 0.01, 0.02)
+        float3 xformOp:scale = (0.022, 0.01, 0.02)
         double3 xformOp:translate = (0, 0, 0.026000000000000002)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
@@ -103,7 +103,7 @@ def Xform "ThermalPadSupplyTray"
             bindMaterialAs = "weakerThanDescendants"
         )
         double size = 1
-        float3 xformOp:scale = (0.026, 0.01, 0.02)
+        float3 xformOp:scale = (0.022, 0.01, 0.02)
         double3 xformOp:translate = (0, 0.068, 0.026000000000000002)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }

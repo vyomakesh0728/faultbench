@@ -31,14 +31,20 @@ from faultbench_assets.usd_writer import (
     save_stage,
 )
 
-# Nominal thermal pad XY dimensions matching one dual-IC GDDR6X VRAM bank [m]
-PAD_FOOTPRINT_XY: tuple[float, float] = (0.030, 0.022)
+# Nominal thermal pad XY dimensions matching a real dual-IC GDDR6X strip (24 x 22 mm) [m]
+PAD_FOOTPRINT_XY: tuple[float, float] = (0.024, 0.022)
 
-# Color-coded thickness variants (high-contrast silicone colors distinct from dark VRAM ICs)
+# Real Gelid Solutions GP-Extreme silicone thermal pad product IDs & visual tones
+THICKNESS_PRODUCT_IDS: dict[str, str] = {
+    "1p0mm": "TP-GP01-B",  # Gelid Solutions GP-Extreme 1.0 mm (12 W/mK, Shore 00-35)
+    "1p5mm": "TP-GP01-C",  # Gelid Solutions GP-Extreme 1.5 mm (12 W/mK, Shore 00-35)
+    "2p0mm": "TP-GP01-D",  # Gelid Solutions GP-Extreme 2.0 mm (12 W/mK, Shore 00-35)
+}
+
 THICKNESS_VISUALS: dict[str, tuple[float, tuple[float, float, float]]] = {
-    "1p0mm": (0.0010, (0.16, 0.72, 0.96)),  # Bright cyan-blue 1.0 mm
-    "1p5mm": (0.0015, (0.20, 0.82, 0.62)),  # Vivid mint-teal 1.5 mm
-    "2p0mm": (0.0020, (0.94, 0.38, 0.56)),  # Coral-pink 2.0 mm
+    "1p0mm": (0.0010, (0.42, 0.58, 0.72)),  # TP-GP01-B 1.0 mm silicone
+    "1p5mm": (0.0015, (0.58, 0.64, 0.66)),  # TP-GP01-C 1.5 mm silicone
+    "2p0mm": (0.0020, (0.74, 0.48, 0.50)),  # TP-GP01-D 2.0 mm silicone
 }
 
 
@@ -52,7 +58,7 @@ class ReleaseLinerSpec:
     housings (63.3 mm X thickness each) maintain >= 8 mm collision-free clearance.
     """
 
-    body_length_x: float = 0.028
+    body_length_x: float = 0.023
     tab_length_x: float = 0.068  # Extended industrial pull-tab leader for dual-FR3 palm clearance
     width_y: float = 0.014
     film_thickness_z: float = 0.0010
@@ -74,7 +80,7 @@ class SupplyTraySpec:
     """Three-slot supply tray with finger-clearance plinths."""
 
     base_size: tuple[float, float, float] = (0.064, 0.210, 0.016)
-    plinth_size: tuple[float, float, float] = (0.026, 0.010, 0.020)
+    plinth_size: tuple[float, float, float] = (0.022, 0.010, 0.020)
     slot_y_offsets: tuple[float, float, float] = (-0.068, 0.0, 0.068)
 
     @property
@@ -87,7 +93,7 @@ class PeelAnvilSpec:
     """Benchtop transfer and peel stabilization anvil between left and right FR3 arms."""
 
     base_size: tuple[float, float, float] = (0.070, 0.060, 0.020)
-    anvil_size: tuple[float, float, float] = (0.026, 0.010, 0.026)
+    anvil_size: tuple[float, float, float] = (0.022, 0.010, 0.026)
 
     @property
     def top_z(self) -> float:
@@ -441,7 +447,7 @@ def build_peel_anvil_usd(output_path: Path, spec: PeelAnvilSpec = PEEL_ANVIL_SPE
         stage, "/PeelAnvil", VisualMaterialSpec("AnvilBase", (0.20, 0.22, 0.26), roughness=0.4, metallic=0.6)
     )
     vis_top = define_visual_material(
-        stage, "/PeelAnvil", VisualMaterialSpec("AnvilTopGrip", (0.18, 0.42, 0.48), roughness=0.7)
+        stage, "/PeelAnvil", VisualMaterialSpec("AnvilTopGrip", (0.16, 0.19, 0.22), roughness=0.78)
     )
     phys = define_physics_material(
         stage, "/PeelAnvil", PhysicsMaterialSpec("AnvilPhys", static_friction=1.4, dynamic_friction=1.25)
@@ -474,7 +480,7 @@ def build_scrap_bin_usd(output_path: Path, spec: ScrapBinSpec = SCRAP_BIN_SPEC) 
     """Author an open-top ESD scrap bin for discarded pads and peeled liners."""
     stage, _ = create_stage(output_path, "ScrapBin")
     vis = define_visual_material(
-        stage, "/ScrapBin", VisualMaterialSpec("ScrapBinRed", (0.58, 0.16, 0.16), roughness=0.55)
+        stage, "/ScrapBin", VisualMaterialSpec("ScrapBinEsdCharcoal", (0.20, 0.21, 0.23), roughness=0.52, metallic=0.25)
     )
     phys = define_physics_material(
         stage, "/ScrapBin", PhysicsMaterialSpec("ScrapBinPhys", static_friction=0.95, dynamic_friction=0.85)

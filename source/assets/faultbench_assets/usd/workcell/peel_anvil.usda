@@ -31,10 +31,10 @@ def Xform "PeelAnvil"
             def Shader "PreviewSurface"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.18, 0.42, 0.48)
+                color3f inputs:diffuseColor = (0.16, 0.19, 0.22)
                 float inputs:metallic = 0
                 float inputs:opacity = 1
-                float inputs:roughness = 0.7
+                float inputs:roughness = 0.78
                 token outputs:surface
             }
         }
@@ -75,7 +75,7 @@ def Xform "PeelAnvil"
             bindMaterialAs = "weakerThanDescendants"
         )
         double size = 1
-        float3 xformOp:scale = (0.026, 0.01, 0.026)
+        float3 xformOp:scale = (0.022, 0.01, 0.026)
         double3 xformOp:translate = (0, 0, 0.033)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }

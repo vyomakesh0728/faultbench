@@ -21,3 +21,8 @@ venv/
 artifacts/
 *.trace.json
 MUJOCO_LOG.TXT
+
+# Secrets, raw CAD downloads, and isolated Steel-Metal vendor build
+.env
+source/assets/faultbench_assets/raw/
+experimental/steel_metal/vendor/

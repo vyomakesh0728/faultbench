@@ -26,13 +26,13 @@ from faultbench_tasks.gpu_thermal.vram_thermal_pad_replacement.domain import (
     ThicknessSpec,
 )
 
-# 3 thin flexible PET film segments over the pad + 1 protruding pull-tab segment
-LINER_SEGMENT_LENGTHS: tuple[float, ...] = (0.0094, 0.0094, 0.0094, RELEASE_LINER_SPEC.tab_length_x)
+# 3 thin flexible PET film segments over the 24 mm pad + 1 protruding pull-tab segment
+LINER_SEGMENT_LENGTHS: tuple[float, ...] = (0.0076, 0.0076, 0.0076, RELEASE_LINER_SPEC.tab_length_x)
 LINER_SEGMENT_LOCAL_X: tuple[float, ...] = (
-    -0.0094,
+    -0.0076,
     0.0000,
-    0.0094,
-    0.0141 + 0.5 * RELEASE_LINER_SPEC.tab_length_x,
+    0.0076,
+    0.0115 + 0.5 * RELEASE_LINER_SPEC.tab_length_x,
 )
 
 

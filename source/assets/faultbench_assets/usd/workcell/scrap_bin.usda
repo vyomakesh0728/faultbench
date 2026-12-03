@@ -9,17 +9,17 @@ def Xform "ScrapBin"
 {
     def Scope "Looks"
     {
-        def Material "ScrapBinRed"
+        def Material "ScrapBinEsdCharcoal"
         {
-            token outputs:surface.connect = </ScrapBin/Looks/ScrapBinRed/PreviewSurface.outputs:surface>
+            token outputs:surface.connect = </ScrapBin/Looks/ScrapBinEsdCharcoal/PreviewSurface.outputs:surface>
 
             def Shader "PreviewSurface"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.58, 0.16, 0.16)
-                float inputs:metallic = 0
+                color3f inputs:diffuseColor = (0.2, 0.21, 0.23)
+                float inputs:metallic = 0.25
                 float inputs:opacity = 1
-                float inputs:roughness = 0.55
+                float inputs:roughness = 0.52
                 token outputs:surface
             }
         }
@@ -41,7 +41,7 @@ def Xform "ScrapBin"
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </ScrapBin/Looks/ScrapBinRed>
+        rel material:binding = </ScrapBin/Looks/ScrapBinEsdCharcoal>
         rel material:binding:physics = </ScrapBin/PhysicsMaterials/ScrapBinPhys> (
             bindMaterialAs = "weakerThanDescendants"
         )
@@ -55,7 +55,7 @@ def Xform "ScrapBin"
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </ScrapBin/Looks/ScrapBinRed>
+        rel material:binding = </ScrapBin/Looks/ScrapBinEsdCharcoal>
         rel material:binding:physics = </ScrapBin/PhysicsMaterials/ScrapBinPhys> (
             bindMaterialAs = "weakerThanDescendants"
         )
@@ -69,7 +69,7 @@ def Xform "ScrapBin"
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </ScrapBin/Looks/ScrapBinRed>
+        rel material:binding = </ScrapBin/Looks/ScrapBinEsdCharcoal>
         rel material:binding:physics = </ScrapBin/PhysicsMaterials/ScrapBinPhys> (
             bindMaterialAs = "weakerThanDescendants"
         )
@@ -83,7 +83,7 @@ def Xform "ScrapBin"
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </ScrapBin/Looks/ScrapBinRed>
+        rel material:binding = </ScrapBin/Looks/ScrapBinEsdCharcoal>
         rel material:binding:physics = </ScrapBin/PhysicsMaterials/ScrapBinPhys> (
             bindMaterialAs = "weakerThanDescendants"
         )
@@ -97,7 +97,7 @@ def Xform "ScrapBin"
         prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
     )
     {
-        rel material:binding = </ScrapBin/Looks/ScrapBinRed>
+        rel material:binding = </ScrapBin/Looks/ScrapBinEsdCharcoal>
         rel material:binding:physics = </ScrapBin/PhysicsMaterials/ScrapBinPhys> (
             bindMaterialAs = "weakerThanDescendants"
         )

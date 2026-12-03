@@ -161,50 +161,74 @@ def _build_visual_mirror(
     panel_height: int,
 ) -> tuple[mujoco.MjModel, mujoco.MjData]:
     """Compile an isolated visual-only MuJoCo MjModel mirroring Newton's visible shapes."""
+    from PIL import Image
+
     spec = mujoco.MjSpec()
     spec.option.gravity = [0.0, 0.0, 0.0]
-    spec.visual.headlight.diffuse = [0.55, 0.55, 0.55]
-    spec.visual.headlight.ambient = [0.35, 0.35, 0.35]
-    spec.visual.headlight.specular = [0.20, 0.20, 0.20]
+    spec.visual.headlight.diffuse = [0.42, 0.42, 0.44]
+    spec.visual.headlight.ambient = [0.28, 0.29, 0.31]
+    spec.visual.headlight.specular = [0.18, 0.18, 0.20]
     spec.visual.global_.offwidth = max(panel_width, 1920)
     spec.visual.global_.offheight = max(panel_height, 1080)
-    spec.visual.rgba.haze = [0.92, 0.94, 0.96, 1.0]
+    spec.visual.rgba.haze = [0.86, 0.88, 0.90, 1.0]
 
     spec.add_texture(
         name="sky",
         type=mujoco.mjtTexture.mjTEXTURE_SKYBOX,
         builtin=mujoco.mjtBuiltin.mjBUILTIN_GRADIENT,
-        rgb1=[0.90, 0.93, 0.96],
-        rgb2=[0.78, 0.83, 0.88],
+        rgb1=[0.90, 0.91, 0.93],
+        rgb2=[0.74, 0.77, 0.80],
         width=64,
         height=64,
     )
-    spec.add_texture(
-        name="floor_tex",
-        type=mujoco.mjtTexture.mjTEXTURE_2D,
-        builtin=mujoco.mjtBuiltin.mjBUILTIN_CHECKER,
-        rgb1=[0.84, 0.86, 0.88],
-        rgb2=[0.79, 0.81, 0.84],
-        width=256,
-        height=256,
+    esd_tex_path = (
+        Path(__file__).resolve().parents[4]
+        / "source"
+        / "assets"
+        / "faultbench_assets"
+        / "usd"
+        / "gpu_pcb"
+        / "textures"
+        / "esd_mat_albedo.png"
     )
-    floor_mat = spec.add_material(name="floor_mat", texrepeat=[12.0, 12.0], reflectance=0.04)
+    if esd_tex_path.exists():
+        esd_arr = np.flipud(np.asarray(Image.open(esd_tex_path).convert("RGB"), dtype=np.uint8))
+        spec.add_texture(
+            name="floor_tex",
+            type=mujoco.mjtTexture.mjTEXTURE_2D,
+            width=int(esd_arr.shape[1]),
+            height=int(esd_arr.shape[0]),
+            nchannel=3,
+            data=esd_arr.reshape(-1),
+        )
+        floor_mat = spec.add_material(name="floor_mat", texrepeat=[10.0, 10.0], reflectance=0.0, specular=0.03, shininess=0.06)
+    else:
+        spec.add_texture(
+            name="floor_tex",
+            type=mujoco.mjtTexture.mjTEXTURE_2D,
+            builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT,
+            rgb1=[0.35, 0.37, 0.40],
+            rgb2=[0.35, 0.37, 0.40],
+            width=64,
+            height=64,
+        )
+        floor_mat = spec.add_material(name="floor_mat", reflectance=0.02, specular=0.12, shininess=0.18)
     floor_mat.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = "floor_tex"
 
     spec.worldbody.add_light(
-        pos=[0.0, -1.0, 2.0],
-        dir=[0.2, 0.4, -1.0],
+        pos=[0.3, -0.9, 1.8],
+        dir=[-0.15, 0.42, -1.0],
         type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
-        diffuse=[0.75, 0.75, 0.75],
-        specular=[0.25, 0.25, 0.25],
+        diffuse=[0.82, 0.81, 0.79],
+        specular=[0.38, 0.38, 0.38],
         castshadow=True,
     )
     spec.worldbody.add_light(
-        pos=[-1.0, 0.5, 1.5],
-        dir=[0.4, -0.2, -1.0],
+        pos=[-1.0, 0.6, 1.4],
+        dir=[0.42, -0.25, -1.0],
         type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
-        diffuse=[0.45, 0.45, 0.45],
-        specular=[0.10, 0.10, 0.10],
+        diffuse=[0.42, 0.44, 0.48],
+        specular=[0.18, 0.18, 0.20],
         castshadow=False,
     )
 
@@ -220,6 +244,7 @@ def _build_visual_mirror(
     shape_labels = getattr(model, "shape_label", None)
 
     mesh_cache: dict[tuple[int, tuple[float, float, float]], str] = {}
+    tex_mat_cache: dict[tuple[str, float, float], str] = {}
     for s in range(model.shape_count):
         if not (int(flags[s]) & vis_flag):
             continue
@@ -293,22 +318,64 @@ def _build_visual_mirror(
             src = model.shape_source[s]
             if src is None or len(src.vertices) == 0 or len(src.indices) == 0:
                 continue
+            has_uv = getattr(src, "uvs", None) is not None and len(src.uvs) == len(src.vertices)
+            tex_src = getattr(src, "texture", None)
+            mat_name: str | None = None
+            if has_uv and isinstance(tex_src, str) and Path(tex_src).exists():
+                rough = float(getattr(src, "roughness", 0.45))
+                metal = float(getattr(src, "metallic", 0.0))
+                tkey = (tex_src, round(rough, 3), round(metal, 3))
+                mat_name = tex_mat_cache.get(tkey)
+                if mat_name is None:
+                    tidx = len(tex_mat_cache)
+                    tname = f"utex_{tidx}"
+                    mat_name = f"umat_{tidx}"
+                    arr = np.flipud(np.asarray(Image.open(tex_src).convert("RGB"), dtype=np.uint8))
+                    spec.add_texture(
+                        name=tname,
+                        type=mujoco.mjtTexture.mjTEXTURE_2D,
+                        width=int(arr.shape[1]),
+                        height=int(arr.shape[0]),
+                        nchannel=3,
+                        data=arr.reshape(-1),
+                    )
+                    shin = max(0.05, min(0.55, 0.65 * (1.0 - rough)))
+                    spec_val = max(0.10, min(0.45, 0.14 + 0.30 * metal))
+                    refl = max(0.0, min(0.12, 0.12 * metal * shin))
+                    mm = spec.add_material(name=mat_name, shininess=shin, specular=spec_val, reflectance=refl)
+                    mm.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = tname
+                    tex_mat_cache[tkey] = mat_name
+
             key = (id(src), (round(sc[0], 6), round(sc[1], 6), round(sc[2], 6)))
             mname = mesh_cache.get(key)
             if mname is None:
                 mname = f"m_{len(mesh_cache)}"
                 verts = np.asarray(src.vertices, dtype=np.float64) * np.asarray(sc, dtype=np.float64)
                 faces = np.asarray(src.indices, dtype=np.int32).reshape(-1, 3)
-                spec.add_mesh(name=mname, uservert=verts.reshape(-1), userface=faces.reshape(-1))
+                if has_uv and mat_name is not None:
+                    uvs = np.asarray(src.uvs, dtype=np.float64)
+                    spec.add_mesh(
+                        name=mname,
+                        uservert=verts.reshape(-1),
+                        usertexcoord=uvs.reshape(-1),
+                        userface=faces.reshape(-1),
+                    )
+                else:
+                    spec.add_mesh(name=mname, uservert=verts.reshape(-1), userface=faces.reshape(-1))
                 mesh_cache[key] = mname
-            parent.add_geom(
-                name=f"s_{s}",
-                type=mujoco.mjtGeom.mjGEOM_MESH,
-                meshname=mname,
-                pos=pos,
-                quat=quat,
-                rgba=rgba,
-            )
+            geom_kwargs: dict[str, Any] = {
+                "name": f"s_{s}",
+                "type": mujoco.mjtGeom.mjGEOM_MESH,
+                "meshname": mname,
+                "pos": pos,
+                "quat": quat,
+            }
+            if mat_name is not None:
+                geom_kwargs["material"] = mat_name
+                geom_kwargs["rgba"] = [1.0, 1.0, 1.0, alpha]
+            else:
+                geom_kwargs["rgba"] = rgba
+            parent.add_geom(**geom_kwargs)
 
     mj_model = spec.compile()
     mj_data = mujoco.MjData(mj_model)
